@@ -1,0 +1,3427 @@
+(* Content-type: application/vnd.wolfram.mathematica *)
+
+(*** Wolfram Notebook File ***)
+(* http://www.wolfram.com/nb *)
+
+(* CreatedBy='Mathematica 13.2' *)
+
+(*CacheID: 234*)
+(* Internal cache information:
+NotebookFileLineBreakTest
+NotebookFileLineBreakTest
+NotebookDataPosition[       158,          7]
+NotebookDataLength[    144636,       3419]
+NotebookOptionsPosition[    142451,       3381]
+NotebookOutlinePosition[    142849,       3397]
+CellTagsIndexPosition[    142806,       3394]
+WindowFrame->Normal*)
+
+(* Beginning of Notebook Content *)
+Notebook[{
+
+Cell[CellGroupData[{
+Cell["HT-MEK Image Segmentation & Analysis", "Title",
+ CellChangeTimes->{{3.941878588242475*^9, 
+  3.941878595969215*^9}},ExpressionUUID->"e690ca6e-8016-4732-9ab4-\
+789f219750f8"],
+
+Cell["Markin Lab", "Subtitle",
+ CellChangeTimes->{{3.941878833843663*^9, 
+  3.941878835239719*^9}},ExpressionUUID->"511793b2-30da-4f40-98a2-\
+d13466e23c22"],
+
+Cell["v. 1.8 - Last modified 15/05/2026", "Subtitle",
+ CellChangeTimes->{{3.941878602152412*^9, 3.941878615611925*^9}, {
+  3.942123859302887*^9, 3.942123860448072*^9}, {3.942737347998033*^9, 
+  3.942737348939274*^9}, {3.945928869268079*^9, 3.9459288783008842`*^9}, {
+  3.9484325181313667`*^9, 3.948432522361848*^9}, {3.948689423737998*^9, 
+  3.9486894308297997`*^9}, {3.961500096180544*^9, 3.961500109110465*^9}, {
+  3.961668186400895*^9, 3.961668187743608*^9}, {3.961742395060031*^9, 
+  3.961742395994803*^9}, {3.964868768305048*^9, 3.964868769743064*^9}, {
+  3.965018996201137*^9, 3.9650189973094397`*^9}, {3.9651036774404583`*^9, 
+  3.9651036775715446`*^9}, {3.974459890442918*^9, 3.9744598950455303`*^9}, {
+  3.982147713035343*^9, 3.982147735900515*^9}, {3.9878241337048073`*^9, 
+  3.98782414039677*^9}},ExpressionUUID->"22d4880f-458a-4ebb-88f6-\
+af3e57d8b215"],
+
+Cell["\<\
+15/05/2026 - modified initial chamber finding to first find circles in the \
+corner chambers, then iterated using the chamber centres as the new corner \
+coordinates
+
+- also modified quantifyImageTileWithExistingPositions and \
+generateFullChipDatasetWithExistingPositions to use \
+\[OpenCurlyDoubleQuote]global\[CloseCurlyDoubleQuote] parameters when \
+possible, to cut down on redundant evaluations which slightly slow down the \
+code
+
+- added parallelization for the kinetic processing (wrapped around \
+generateKineticTimecourse) - this significantly increases execution speed \
+from 300s to 70s for a kinetic timecourse consisting of 20 images
+
+- added an additional function to process kinetics where chip is moving \
+during imaging: generateKineticTimecourseWithMovement - note this takes \
+different arguments to the standard function\
+\>", "Text",
+ CellChangeTimes->{{3.982147729676601*^9, 3.982147746226124*^9}, {
+  3.9878334055441027`*^9, 3.9878336417247562`*^9}, {3.987842145616908*^9, 
+  3.987842202294588*^9}, {4.0002659750983953`*^9, 
+  4.0002659776728477`*^9}},ExpressionUUID->"9c150228-585b-4fa5-bcb0-\
+190e0a093741"],
+
+Cell[BoxData[{
+ RowBox[{
+  RowBox[{
+   RowBox[{"importImage", "[", 
+    RowBox[{"path_", ",", "channel_", ",", "rotation_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"chipImage", ",", "selectedChannel", ",", "chipImageRotated"}], 
+      "}"}], ",", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+     RowBox[{"(*", " ", 
+      RowBox[{
+       RowBox[{
+       "channel", " ", "should", " ", "be", " ", "integer", " ", "between", 
+        " ", "1"}], "-", "3"}], " ", "*)"}], "\[IndentingNewLine]", 
+     "\[IndentingNewLine]", 
+     RowBox[{
+      RowBox[{"chipImage", "=", 
+       RowBox[{"Import", "[", "path", "]"}]}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"chipImageRotated", "=", 
+       RowBox[{"ImageRotate", "[", 
+        RowBox[{"chipImage", ",", "rotation"}], "]"}]}], ";", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"chipImage2", "=", 
+       RowBox[{
+        RowBox[{"ImageData", "[", "chipImageRotated", "]"}], "*", "65535"}]}],
+       ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"selectedChannel", "=", 
+       RowBox[{
+        RowBox[{
+         RowBox[{"#", "[", 
+          RowBox[{"[", 
+           RowBox[{"All", ",", "channel"}], "]"}], "]"}], "&"}], "/@", 
+        "chipImage2"}]}]}]}], "\[IndentingNewLine]", "\[IndentingNewLine]", 
+    "]"}]}], "\[IndentingNewLine]", "\[IndentingNewLine]", 
+  "\[IndentingNewLine]", 
+  RowBox[{"(*", 
+   RowBox[{
+    RowBox[{"importImage", "[", 
+     RowBox[{"path_", ",", "channel_"}], "]"}], ":=", 
+    RowBox[{"Module", "[", 
+     RowBox[{
+      RowBox[{"{", 
+       RowBox[{"chipImage", ",", "selectedChannel"}], "}"}], ",", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"(*", " ", 
+       RowBox[{
+        RowBox[{
+        "channel", " ", "should", " ", "be", " ", "integer", " ", "between", 
+         " ", "1"}], "-", "3"}], " ", "*)"}], "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{
+       RowBox[{"chipImage", "=", 
+        RowBox[{"Import", "[", 
+         RowBox[{"path", ",", "\"\<Data\>\""}], "]"}]}], ";", 
+       "\[IndentingNewLine]", "\[IndentingNewLine]", 
+       RowBox[{"selectedChannel", "=", 
+        RowBox[{
+         RowBox[{
+          RowBox[{"#", "[", 
+           RowBox[{"[", 
+            RowBox[{"All", ",", "channel"}], "]"}], "]"}], "&"}], "/@", 
+         "chipImage"}]}]}]}], "\[IndentingNewLine]", "\[IndentingNewLine]", 
+     "]"}]}], "*)"}], "\[IndentingNewLine]", 
+  "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"importImageSingleChannel", "[", "path_", "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", "chipImage", "}"}], ",", "\[IndentingNewLine]", 
+     "\[IndentingNewLine]", 
+     RowBox[{"chipImage", "=", 
+      RowBox[{"Import", "[", 
+       RowBox[{"path", ",", "\"\<Data\>\""}], "]"}]}]}], 
+    "\[IndentingNewLine]", "\[IndentingNewLine]", "]"}]}], 
+  "\[IndentingNewLine]", "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"calculateCoords", "[", 
+    RowBox[{"image_", ",", "coords_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", "}"}], ",", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+     RowBox[{
+      RowBox[{"imLength", "=", 
+       RowBox[{"Length", "[", "image", "]"}]}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"coords1", "=", 
+       RowBox[{
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{
+           RowBox[{"#", "[", 
+            RowBox[{"[", "1", "]"}], "]"}], ",", 
+           RowBox[{"imLength", "-", 
+            RowBox[{"#", "[", 
+             RowBox[{"[", "2", "]"}], "]"}]}]}], "}"}], "&"}], "/@", 
+        RowBox[{"Round", "[", "coords", "]"}]}]}], ";", "\[IndentingNewLine]",
+       "\[IndentingNewLine]", 
+      RowBox[{"tl1", "=", 
+       RowBox[{"Reverse", "[", 
+        RowBox[{"coords1", "[", 
+         RowBox[{"[", "1", "]"}], "]"}], "]"}]}], ";", "\[IndentingNewLine]", 
+      
+      RowBox[{"tr1", "=", 
+       RowBox[{"Reverse", "[", 
+        RowBox[{"coords1", "[", 
+         RowBox[{"[", "2", "]"}], "]"}], "]"}]}], ";", "\[IndentingNewLine]", 
+      
+      RowBox[{"bl1", "=", 
+       RowBox[{"Reverse", "[", 
+        RowBox[{"coords1", "[", 
+         RowBox[{"[", "3", "]"}], "]"}], "]"}]}], ";", "\[IndentingNewLine]", 
+      
+      RowBox[{"br1", "=", 
+       RowBox[{"Reverse", "[", 
+        RowBox[{"coords1", "[", 
+         RowBox[{"[", "4", "]"}], "]"}], "]"}]}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"{", 
+       RowBox[{"tl1", ",", "tr1", ",", "bl1", ",", "br1"}], "}"}]}]}], 
+    "]"}]}], "\[IndentingNewLine]", 
+  "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"bruteForceCircleFind", "[", 
+    RowBox[{
+    "scaleFactorForBinarization_", ",", "window_", ",", "expandedRadius_"}], 
+    "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", "dataForBF", "}"}], ",", "\[IndentingNewLine]", 
+     "\[IndentingNewLine]", 
+     RowBox[{
+      RowBox[{"dataForBF", "=", "data"}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"moveCircle", "=", 
+       RowBox[{
+        RowBox[{"Sort", "[", 
+         RowBox[{
+          RowBox[{"Flatten", "[", 
+           RowBox[{
+            RowBox[{"Table", "[", 
+             RowBox[{
+              RowBox[{"{", 
+               RowBox[{
+               "x1", ",", "y1", ",", "\[IndentingNewLine]", 
+                "\[IndentingNewLine]", 
+                RowBox[{
+                 RowBox[{"dataWithCoords", "=", 
+                  RowBox[{"Flatten", "[", 
+                   RowBox[{
+                    RowBox[{"Table", "[", 
+                    RowBox[{
+                    RowBox[{"{", 
+                    RowBox[{"x", ",", "y", ",", 
+                    RowBox[{"dataForBF", "[", 
+                    RowBox[{"[", 
+                    RowBox[{"x", ",", "y"}], "]"}], "]"}], ",", 
+                    RowBox[{"EuclideanDistance", "[", 
+                    RowBox[{
+                    RowBox[{"{", 
+                    RowBox[{"x", ",", "y"}], "}"}], ",", 
+                    RowBox[{"{", 
+                    RowBox[{"x1", ",", "y1"}], "}"}]}], "]"}]}], "}"}], ",", 
+                    RowBox[{"{", 
+                    RowBox[{"y", ",", "1", ",", 
+                    RowBox[{"Length", "[", "dataForBF", "]"}], ",", "3"}], 
+                    "}"}], ",", 
+                    RowBox[{"{", 
+                    RowBox[{"x", ",", "1", ",", 
+                    RowBox[{"Length", "[", 
+                    RowBox[{"dataForBF", "[", 
+                    RowBox[{"[", "y", "]"}], "]"}], "]"}], ",", "3"}], 
+                    "}"}]}], "]"}], ",", "1"}], "]"}]}], ";", 
+                 "\[IndentingNewLine]", "\[IndentingNewLine]", 
+                 RowBox[{"pixelsWithinCircleSum", "=", 
+                  RowBox[{"Total", "[", 
+                   RowBox[{
+                    RowBox[{"Select", "[", 
+                    RowBox[{"dataWithCoords", ",", 
+                    RowBox[{
+                    RowBox[{
+                    RowBox[{"#", "[", 
+                    RowBox[{"[", "4", "]"}], "]"}], "<", 
+                    RowBox[{"(", "expandedRadius", ")"}]}], "&"}]}], "]"}], 
+                    "[", 
+                    RowBox[{"[", 
+                    RowBox[{"All", ",", "3"}], "]"}], "]"}], "]"}]}], ";", 
+                 "\[IndentingNewLine]", "\[IndentingNewLine]", 
+                 RowBox[{"pixelsWithinCircleMedian", "=", 
+                  RowBox[{"N", "[", 
+                   RowBox[{"Median", "[", 
+                    RowBox[{
+                    RowBox[{"Select", "[", 
+                    RowBox[{"dataWithCoords", ",", 
+                    RowBox[{
+                    RowBox[{
+                    RowBox[{"#", "[", 
+                    RowBox[{"[", "4", "]"}], "]"}], "<", 
+                    RowBox[{"(", "expandedRadius", ")"}]}], "&"}]}], "]"}], 
+                    "[", 
+                    RowBox[{"[", 
+                    RowBox[{"All", ",", "3"}], "]"}], "]"}], "]"}], 
+                   "]"}]}]}]}], "}"}], "\[IndentingNewLine]", 
+              "\[IndentingNewLine]", ",", 
+              RowBox[{"{", 
+               RowBox[{"y1", ",", "1", ",", 
+                RowBox[{"Length", "[", "dataForBF", "]"}], ",", "3"}], "}"}], 
+              ",", 
+              RowBox[{"{", 
+               RowBox[{"x1", ",", "1", ",", 
+                RowBox[{"Length", "[", 
+                 RowBox[{"dataForBF", "[", 
+                  RowBox[{"[", "y1", "]"}], "]"}], "]"}], ",", "3"}], "}"}]}],
+              "]"}], ",", "1"}], "]"}], ",", 
+          RowBox[{
+           RowBox[{
+            RowBox[{"#1", "[", 
+             RowBox[{"[", "3", "]"}], "]"}], ">", 
+            RowBox[{"#2", "[", 
+             RowBox[{"[", "3", "]"}], "]"}]}], "&"}]}], "]"}], "[", 
+        RowBox[{"[", "1", "]"}], "]"}]}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"{", 
+       RowBox[{
+        RowBox[{"{", 
+         RowBox[{
+          RowBox[{"moveCircle", "[", 
+           RowBox[{"[", "2", "]"}], "]"}], ",", 
+          RowBox[{
+           RowBox[{"window", "*", "2"}], "-", 
+           RowBox[{"moveCircle", "[", 
+            RowBox[{"[", "1", "]"}], "]"}]}]}], "}"}], ",", 
+        "expandedRadius"}], "}"}]}]}], "\[IndentingNewLine]", 
+    "\[IndentingNewLine]", "]"}]}], "\[IndentingNewLine]", 
+  "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"quantifyImageTile", "[", 
+    RowBox[{
+    "image_", ",", "coords_", ",", "i_", ",", "j_", ",", "concentration_", 
+     ",", "scaleFactor_", ",", "scaleFactorForBinarization_", ",", 
+     "radius_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", "}"}], ",", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+     RowBox[{"(*", " ", 
+      RowBox[{
+       RowBox[{"device", " ", "spacing"}], " ", "-", " ", 
+       RowBox[{"chamber", " ", "to", " ", "chamber"}]}], " ", "*)"}], 
+     "\[IndentingNewLine]", "\[IndentingNewLine]", 
+     RowBox[{
+      RowBox[{"horizontal", "=", 
+       RowBox[{
+        RowBox[{"(", 
+         RowBox[{
+          RowBox[{"coords", "[", 
+           RowBox[{"[", 
+            RowBox[{"2", ",", "2"}], "]"}], "]"}], "-", 
+          RowBox[{"coords", "[", 
+           RowBox[{"[", 
+            RowBox[{"1", ",", "2"}], "]"}], "]"}]}], ")"}], "/", "27.0"}]}], 
+      ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"vertical", "=", 
+       RowBox[{
+        RowBox[{"(", 
+         RowBox[{
+          RowBox[{"coords", "[", 
+           RowBox[{"[", 
+            RowBox[{"3", ",", "1"}], "]"}], "]"}], "-", 
+          RowBox[{"coords", "[", 
+           RowBox[{"[", 
+            RowBox[{"1", ",", "1"}], "]"}], "]"}]}], ")"}], "/", "55.0"}]}], 
+      ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"vOffset", "=", 
+       RowBox[{
+        RowBox[{"(", 
+         RowBox[{
+          RowBox[{"coords", "[", 
+           RowBox[{"[", 
+            RowBox[{"2", ",", "1"}], "]"}], "]"}], "-", 
+          RowBox[{"coords", "[", 
+           RowBox[{"[", 
+            RowBox[{"1", ",", "1"}], "]"}], "]"}]}], ")"}], "/", "27.0"}]}], 
+      ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"hOffset", "=", 
+       RowBox[{
+        RowBox[{"(", 
+         RowBox[{
+          RowBox[{"coords", "[", 
+           RowBox[{"[", 
+            RowBox[{"3", ",", "2"}], "]"}], "]"}], "-", 
+          RowBox[{"coords", "[", 
+           RowBox[{"[", 
+            RowBox[{"1", ",", "2"}], "]"}], "]"}]}], ")"}], "/", "55.0"}]}], 
+      ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"window", "=", 
+       RowBox[{"Round", "[", 
+        RowBox[{
+         RowBox[{
+          RowBox[{"(", 
+           RowBox[{
+            RowBox[{"coords", "[", 
+             RowBox[{"[", 
+              RowBox[{"3", ",", "1"}], "]"}], "]"}], "-", 
+            RowBox[{"coords", "[", 
+             RowBox[{"[", 
+              RowBox[{"1", ",", "1"}], "]"}], "]"}]}], ")"}], "/", "56."}], 
+         "/", "1.85"}], "]"}]}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"tileBoundaries", "=", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{
+          RowBox[{"coords", "[", 
+           RowBox[{"[", 
+            RowBox[{"1", ",", "1"}], "]"}], "]"}], "-", "window", "+", 
+          RowBox[{"Round", "[", 
+           RowBox[{"vOffset", "*", 
+            RowBox[{"(", 
+             RowBox[{"i", "-", "1"}], ")"}]}], "]"}], "+", 
+          RowBox[{"Round", "[", 
+           RowBox[{"vertical", "*", 
+            RowBox[{"(", 
+             RowBox[{"j", "-", "1"}], ")"}]}], "]"}]}], ",", 
+         RowBox[{
+          RowBox[{"coords", "[", 
+           RowBox[{"[", 
+            RowBox[{"1", ",", "1"}], "]"}], "]"}], "+", "window", "+", 
+          RowBox[{"Round", "[", 
+           RowBox[{"vOffset", "*", 
+            RowBox[{"(", 
+             RowBox[{"i", "-", "1"}], ")"}]}], "]"}], "+", 
+          RowBox[{"Round", "[", 
+           RowBox[{"vertical", "*", 
+            RowBox[{"(", 
+             RowBox[{"j", "-", "1"}], ")"}]}], "]"}]}], ",", 
+         RowBox[{
+          RowBox[{"coords", "[", 
+           RowBox[{"[", 
+            RowBox[{"1", ",", "2"}], "]"}], "]"}], "-", "window", "+", 
+          RowBox[{"Round", "[", 
+           RowBox[{"horizontal", "*", 
+            RowBox[{"(", 
+             RowBox[{"i", "-", "1"}], ")"}]}], "]"}], "+", 
+          RowBox[{"Round", "[", 
+           RowBox[{"hOffset", "*", 
+            RowBox[{"(", 
+             RowBox[{"j", "-", "1"}], ")"}]}], "]"}]}], ",", 
+         RowBox[{
+          RowBox[{"coords", "[", 
+           RowBox[{"[", 
+            RowBox[{"1", ",", "2"}], "]"}], "]"}], "+", "window", "+", 
+          RowBox[{"Round", "[", 
+           RowBox[{"horizontal", "*", 
+            RowBox[{"(", 
+             RowBox[{"i", "-", "1"}], ")"}]}], "]"}], "+", 
+          RowBox[{"Round", "[", 
+           RowBox[{"hOffset", "*", 
+            RowBox[{"(", 
+             RowBox[{"j", "-", "1"}], ")"}]}], "]"}]}]}], "}"}]}], ";", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"data", "=", 
+       RowBox[{"image", "[", 
+        RowBox[{"[", 
+         RowBox[{
+          RowBox[{
+           RowBox[{
+            RowBox[{"coords", "[", 
+             RowBox[{"[", 
+              RowBox[{"1", ",", "1"}], "]"}], "]"}], "-", "window", "+", 
+            RowBox[{"Round", "[", 
+             RowBox[{"vOffset", "*", 
+              RowBox[{"(", 
+               RowBox[{"i", "-", "1"}], ")"}]}], "]"}], "+", 
+            RowBox[{"Round", "[", 
+             RowBox[{"vertical", "*", 
+              RowBox[{"(", 
+               RowBox[{"j", "-", "1"}], ")"}]}], "]"}]}], ";;", 
+           RowBox[{
+            RowBox[{"coords", "[", 
+             RowBox[{"[", 
+              RowBox[{"1", ",", "1"}], "]"}], "]"}], "+", "window", "+", 
+            RowBox[{"Round", "[", 
+             RowBox[{"vOffset", "*", 
+              RowBox[{"(", 
+               RowBox[{"i", "-", "1"}], ")"}]}], "]"}], "+", 
+            RowBox[{"Round", "[", 
+             RowBox[{"vertical", "*", 
+              RowBox[{"(", 
+               RowBox[{"j", "-", "1"}], ")"}]}], "]"}]}]}], ",", 
+          RowBox[{
+           RowBox[{
+            RowBox[{"coords", "[", 
+             RowBox[{"[", 
+              RowBox[{"1", ",", "2"}], "]"}], "]"}], "-", "window", "+", 
+            RowBox[{"Round", "[", 
+             RowBox[{"horizontal", "*", 
+              RowBox[{"(", 
+               RowBox[{"i", "-", "1"}], ")"}]}], "]"}], "+", 
+            RowBox[{"Round", "[", 
+             RowBox[{"hOffset", "*", 
+              RowBox[{"(", 
+               RowBox[{"j", "-", "1"}], ")"}]}], "]"}]}], ";;", 
+           RowBox[{
+            RowBox[{"coords", "[", 
+             RowBox[{"[", 
+              RowBox[{"1", ",", "2"}], "]"}], "]"}], "+", "window", "+", 
+            RowBox[{"Round", "[", 
+             RowBox[{"horizontal", "*", 
+              RowBox[{"(", 
+               RowBox[{"i", "-", "1"}], ")"}]}], "]"}], "+", 
+            RowBox[{"Round", "[", 
+             RowBox[{"hOffset", "*", 
+              RowBox[{"(", 
+               RowBox[{"j", "-", "1"}], ")"}]}], "]"}]}]}]}], "]"}], "]"}]}], 
+      ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"binarized", "=", 
+       RowBox[{"Binarize", "[", 
+        RowBox[{"Image", "[", 
+         RowBox[{"data", "/", "scaleFactorForBinarization"}], "]"}], "]"}]}], 
+      ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"disk1QC", "=", 
+       RowBox[{
+        RowBox[{"ComponentMeasurements", "[", 
+         RowBox[{"binarized", ",", 
+          RowBox[{"{", 
+           RowBox[{"\"\<Centroid\>\"", ",", "\"\<EquivalentDiskRadius\>\""}], 
+           "}"}], ",", 
+          RowBox[{
+           RowBox[{"#2", ">", "10"}], "&"}]}], "]"}], "[", 
+        RowBox[{"[", 
+         RowBox[{"1", ",", "2"}], "]"}], "]"}]}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"(*", " ", 
+       RowBox[{
+        RowBox[{
+         RowBox[{
+         "quality", " ", "control", " ", "of", " ", "found", " ", "circle"}], 
+         " ", "-", " ", 
+         RowBox[{"default", " ", "to", " ", "circle", " ", "of", " ", "r"}]}],
+         " ", "=", " ", 
+        RowBox[{
+        "radius", " ", "centered", " ", "at", " ", "the", " ", "middle", " ", 
+         "of", " ", "the", " ", "tile", " ", "if", " ", "QC", " ", "criteria",
+          " ", "are", " ", "not", " ", "met"}]}], " ", "*)"}], 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"(*", 
+       RowBox[{
+        RowBox[{"disk1", "=", 
+         RowBox[{"If", "[", 
+          RowBox[{
+           RowBox[{
+            RowBox[{
+             RowBox[{"disk1QC", "[", 
+              RowBox[{"[", "2", "]"}], "]"}], ">", "5.0"}], "&&", 
+            RowBox[{"(", 
+             RowBox[{
+              RowBox[{"EuclideanDistance", "[", 
+               RowBox[{
+                RowBox[{"disk1QC", "[", 
+                 RowBox[{"[", "1", "]"}], "]"}], ",", 
+                RowBox[{"{", 
+                 RowBox[{"window", ",", "window"}], "}"}]}], "]"}], "<", 
+              "radius"}], ")"}]}], ",", "disk1QC", ",", 
+           RowBox[{"{", 
+            RowBox[{
+             RowBox[{"{", 
+              RowBox[{"window", ",", "window"}], "}"}], ",", "radius"}], 
+            "}"}]}], "]"}]}], ";"}], "*)"}], "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"disk1", "=", 
+       RowBox[{"If", "[", 
+        RowBox[{
+         RowBox[{
+          RowBox[{
+           RowBox[{"disk1QC", "[", 
+            RowBox[{"[", "2", "]"}], "]"}], ">", "5.0"}], "&&", 
+          RowBox[{"(", 
+           RowBox[{
+            RowBox[{"EuclideanDistance", "[", 
+             RowBox[{
+              RowBox[{"disk1QC", "[", 
+               RowBox[{"[", "1", "]"}], "]"}], ",", 
+              RowBox[{"{", 
+               RowBox[{"window", ",", "window"}], "}"}]}], "]"}], "<", 
+            "radius"}], ")"}]}], ",", "disk1QC", ",", 
+         RowBox[{"bruteForceCircleFind", "[", 
+          RowBox[{
+          "scaleFactorForBinarization", ",", "window", ",", "radius"}], 
+          "]"}]}], "]"}]}], ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"visualization", "=", 
+       RowBox[{"Show", "[", 
+        RowBox[{"{", 
+         RowBox[{
+          RowBox[{"Binarize", "[", 
+           RowBox[{"Image", "[", "data", "]"}], "]"}], ",", 
+          RowBox[{"Graphics", "[", 
+           RowBox[{"{", 
+            RowBox[{"Red", ",", 
+             RowBox[{"Circle", "[", 
+              RowBox[{
+               RowBox[{"disk1", "[", 
+                RowBox[{"[", "1", "]"}], "]"}], ",", "radius"}], "]"}]}], 
+            "}"}], "]"}]}], "}"}], "]"}]}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"(*", " ", 
+       RowBox[{
+       "reduce", " ", "radius", " ", "of", " ", "circle", " ", "and", " ", 
+        "get", " ", "median", " ", "and", " ", "total", " ", "intensities", 
+        " ", "within", " ", "the", " ", "new", " ", "circle", " ", "of", " ", 
+        "reduced", " ", "radius"}], " ", "*)"}], "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"dataWithCoords", "=", 
+       RowBox[{"Association", "[", 
+        RowBox[{"Flatten", "[", 
+         RowBox[{
+          RowBox[{"Table", "[", 
+           RowBox[{
+            RowBox[{
+             RowBox[{"{", 
+              RowBox[{"row", ",", "column"}], "}"}], "->", 
+             RowBox[{"data", "[", 
+              RowBox[{"[", 
+               RowBox[{"row", ",", "column"}], "]"}], "]"}]}], ",", 
+            RowBox[{"{", 
+             RowBox[{"column", ",", "1", ",", 
+              RowBox[{"Length", "[", "data", "]"}]}], "}"}], ",", 
+            RowBox[{"{", 
+             RowBox[{"row", ",", "1", ",", 
+              RowBox[{"Length", "[", 
+               RowBox[{"data", "[", 
+                RowBox[{"[", "column", "]"}], "]"}], "]"}]}], "}"}]}], "]"}], 
+          ",", "1"}], "]"}], "]"}]}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"mask", "=", 
+       RowBox[{"Nearest", "[", 
+        RowBox[{
+         RowBox[{"Keys", "[", "dataWithCoords", "]"}], ",", 
+         RowBox[{"{", 
+          RowBox[{
+           RowBox[{
+            RowBox[{"Length", "[", "data", "]"}], "-", 
+            RowBox[{"disk1", "[", 
+             RowBox[{"[", 
+              RowBox[{"1", ",", "2"}], "]"}], "]"}]}], ",", 
+           RowBox[{"disk1", "[", 
+            RowBox[{"[", 
+             RowBox[{"1", ",", "1"}], "]"}], "]"}]}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"Infinity", ",", "radius"}], "}"}]}], "]"}]}], ";", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"pixelsWithinCircleSum", "=", 
+       RowBox[{"Total", "[", 
+        RowBox[{
+         RowBox[{
+          RowBox[{"dataWithCoords", "[", "#", "]"}], "&"}], "/@", "mask"}], 
+        "]"}]}], ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"pixelsWithinCircleMedian", "=", 
+       RowBox[{"N", "[", 
+        RowBox[{"Median", "[", 
+         RowBox[{
+          RowBox[{
+           RowBox[{"dataWithCoords", "[", "#", "]"}], "&"}], "/@", "mask"}], 
+         "]"}], "]"}]}], ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"absolutePosition", "=", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{
+          RowBox[{"tileBoundaries", "[", 
+           RowBox[{"[", "2", "]"}], "]"}], "-", 
+          RowBox[{"disk1", "[", 
+           RowBox[{"[", 
+            RowBox[{"1", ",", "2"}], "]"}], "]"}]}], ",", 
+         RowBox[{
+          RowBox[{"tileBoundaries", "[", 
+           RowBox[{"[", "3", "]"}], "]"}], "+", 
+          RowBox[{"disk1", "[", 
+           RowBox[{"[", 
+            RowBox[{"1", ",", "1"}], "]"}], "]"}]}]}], "}"}]}], ";", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"Association", "[", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"\"\<Indices\>\"", "->", 
+          RowBox[{"{", 
+           RowBox[{"i", ",", "j"}], "}"}]}], ",", 
+         RowBox[{"\"\<Concentration\>\"", "->", "concentration"}], ",", 
+         RowBox[{"\"\<ScaleFactor\>\"", "->", "scaleFactor"}], ",", 
+         RowBox[{
+         "\"\<ScaleFactorForBinarization\>\"", "->", 
+          "scaleFactorForBinarization"}], ",", 
+         RowBox[{"\"\<ImageTile\>\"", "->", 
+          RowBox[{"Image", "[", 
+           RowBox[{"data", "/", "scaleFactor"}], "]"}]}], ",", 
+         RowBox[{"\"\<BinarizedImage\>\"", "->", "binarized"}], ",", 
+         RowBox[{"\"\<CircleFit\>\"", "->", "visualization"}], ",", 
+         RowBox[{"\"\<CircleParameters\>\"", "->", "disk1"}], ",", 
+         RowBox[{"\"\<FitRadius\>\"", "->", 
+          RowBox[{"disk1", "[", 
+           RowBox[{"[", "2", "]"}], "]"}]}], ",", 
+         RowBox[{"\"\<RadiusForCalculations\>\"", "->", 
+          RowBox[{"(", "radius", ")"}]}], ",", 
+         RowBox[{"\"\<TileBoundaries\>\"", "->", "tileBoundaries"}], ",", 
+         RowBox[{"\"\<TileCoordinates\>\"", "->", 
+          RowBox[{"disk1", "[", 
+           RowBox[{"[", "1", "]"}], "]"}]}], ",", 
+         RowBox[{"\"\<AbsoluteCoordinates\>\"", "->", "absolutePosition"}], 
+         ",", 
+         RowBox[{"\"\<SummedIntensity\>\"", "->", "pixelsWithinCircleSum"}], 
+         ",", 
+         RowBox[{
+         "\"\<MedianIntensity\>\"", "->", "pixelsWithinCircleMedian"}], ",", 
+         RowBox[{"\"\<Method\>\"", "->", 
+          RowBox[{"If", "[", 
+           RowBox[{
+            RowBox[{
+             RowBox[{
+              RowBox[{"disk1QC", "[", 
+               RowBox[{"[", "2", "]"}], "]"}], ">", "5.0"}], "&&", 
+             RowBox[{"(", 
+              RowBox[{
+               RowBox[{"EuclideanDistance", "[", 
+                RowBox[{
+                 RowBox[{"disk1QC", "[", 
+                  RowBox[{"[", "1", "]"}], "]"}], ",", 
+                 RowBox[{"{", 
+                  RowBox[{"window", ",", "window"}], "}"}]}], "]"}], "<", 
+               "radius"}], ")"}]}], ",", "\"\<CircleFind\>\"", ",", 
+            "\"\<Centre\>\""}], "]"}]}], ",", 
+         RowBox[{"\"\<QC\>\"", "->", 
+          RowBox[{"If", "[", 
+           RowBox[{
+            RowBox[{
+             RowBox[{
+              RowBox[{"disk1QC", "[", 
+               RowBox[{"[", "2", "]"}], "]"}], ">", "5.0"}], "&&", 
+             RowBox[{"(", 
+              RowBox[{
+               RowBox[{"EuclideanDistance", "[", 
+                RowBox[{
+                 RowBox[{"disk1QC", "[", 
+                  RowBox[{"[", "1", "]"}], "]"}], ",", 
+                 RowBox[{"{", 
+                  RowBox[{"window", ",", "window"}], "}"}]}], "]"}], "<", 
+               "radius"}], ")"}]}], ",", "0", ",", "1"}], "]"}]}]}], "}"}], 
+       "]"}]}]}], "\[IndentingNewLine]", "\[IndentingNewLine]", "]"}]}], 
+  "\[IndentingNewLine]", "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"quantifyImageTileWithExistingPositions", "[", 
+    RowBox[{
+    "image_", ",", "referenceDataset_", ",", "chamber_", ",", 
+     "concentration_", ",", "maxConcentration_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", "}"}], ",", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+     RowBox[{
+      RowBox[{"standardCurveChamberData", "=", 
+       RowBox[{"referenceDataset", "[", 
+        RowBox[{"Select", "[", 
+         RowBox[{
+          RowBox[{"#Indices", "==", "chamber"}], "&"}], "]"}], "]"}]}], ";", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"tileCoords", "=", 
+       RowBox[{"Normal", "[", 
+        RowBox[{"standardCurveChamberData", "[", 
+         RowBox[{"1", ",", "\"\<TileBoundaries\>\""}], "]"}], "]"}]}], ";", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"data", "=", 
+       RowBox[{"image", "[", 
+        RowBox[{"[", 
+         RowBox[{
+          RowBox[{
+           RowBox[{"tileCoords", "[", 
+            RowBox[{"[", "1", "]"}], "]"}], ";;", 
+           RowBox[{"tileCoords", "[", 
+            RowBox[{"[", "2", "]"}], "]"}]}], ",", 
+          RowBox[{
+           RowBox[{"tileCoords", "[", 
+            RowBox[{"[", "3", "]"}], "]"}], ";;", 
+           RowBox[{"tileCoords", "[", 
+            RowBox[{"[", "4", "]"}], "]"}]}]}], "]"}], "]"}]}], ";", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"disk1", "=", 
+       RowBox[{"Normal", "[", 
+        RowBox[{"standardCurveChamberData", "[", 
+         RowBox[{"1", ",", "\"\<CircleParameters\>\""}], "]"}], "]"}]}], ";", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"absolutePosition", "=", 
+       RowBox[{"standardCurveChamberData", "[", 
+        RowBox[{"1", ",", "\"\<AbsoluteCoordinates\>\""}], "]"}]}], ";", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"visualization", "=", 
+       RowBox[{"Show", "[", 
+        RowBox[{"{", 
+         RowBox[{
+          RowBox[{"Binarize", "[", 
+           RowBox[{"Image", "[", "data", "]"}], "]"}], ",", 
+          RowBox[{"Graphics", "[", 
+           RowBox[{"{", 
+            RowBox[{"Red", ",", 
+             RowBox[{"Circle", "[", 
+              RowBox[{
+               RowBox[{"disk1", "[", 
+                RowBox[{"[", "1", "]"}], "]"}], ",", "radius"}], "]"}]}], 
+            "}"}], "]"}]}], "}"}], "]"}]}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"binarized", "=", 
+       RowBox[{"Binarize", "[", 
+        RowBox[{"Image", "[", 
+         RowBox[{"data", "/", "scaleFactorForBinarization"}], "]"}], "]"}]}], 
+      ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"(*", " ", 
+       RowBox[{
+       "reduce", " ", "radius", " ", "of", " ", "circle", " ", "and", " ", 
+        "get", " ", "median", " ", "and", " ", "total", " ", "intensities", 
+        " ", "within", " ", "the", " ", "new", " ", "circle", " ", "of", " ", 
+        "reduced", " ", "radius"}], " ", "*)"}], "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"dataWithCoords", "=", 
+       RowBox[{"Association", "[", 
+        RowBox[{"Flatten", "[", 
+         RowBox[{
+          RowBox[{"Table", "[", 
+           RowBox[{
+            RowBox[{
+             RowBox[{"{", 
+              RowBox[{"row", ",", "column"}], "}"}], "->", 
+             RowBox[{"data", "[", 
+              RowBox[{"[", 
+               RowBox[{"row", ",", "column"}], "]"}], "]"}]}], ",", 
+            RowBox[{"{", 
+             RowBox[{"column", ",", "1", ",", 
+              RowBox[{"Length", "[", "data", "]"}], ",", "2"}], "}"}], ",", 
+            RowBox[{"{", 
+             RowBox[{"row", ",", "1", ",", 
+              RowBox[{"Length", "[", "data", "]"}], ",", "2"}], "}"}]}], 
+           "]"}], ",", "1"}], "]"}], "]"}]}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"mask", "=", 
+       RowBox[{"Nearest", "[", 
+        RowBox[{
+         RowBox[{"Keys", "[", "dataWithCoords", "]"}], ",", 
+         RowBox[{"{", 
+          RowBox[{
+           RowBox[{
+            RowBox[{"Length", "[", "data", "]"}], "-", 
+            RowBox[{"disk1", "[", 
+             RowBox[{"[", 
+              RowBox[{"1", ",", "2"}], "]"}], "]"}]}], ",", 
+           RowBox[{"disk1", "[", 
+            RowBox[{"[", 
+             RowBox[{"1", ",", "1"}], "]"}], "]"}]}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"Infinity", ",", "radius"}], "}"}]}], "]"}]}], ";", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"pixelsWithinCircleSum", "=", 
+       RowBox[{"Total", "[", 
+        RowBox[{
+         RowBox[{
+          RowBox[{"dataWithCoords", "[", "#", "]"}], "&"}], "/@", "mask"}], 
+        "]"}]}], ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"pixelsWithinCircleMedian", "=", 
+       RowBox[{"N", "[", 
+        RowBox[{"Median", "[", 
+         RowBox[{
+          RowBox[{
+           RowBox[{"dataWithCoords", "[", "#", "]"}], "&"}], "/@", "mask"}], 
+         "]"}], "]"}]}], ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"out", "=", 
+       RowBox[{"Association", "[", 
+        RowBox[{"{", 
+         RowBox[{
+          RowBox[{"\"\<Indices\>\"", "->", "chamber"}], ",", 
+          RowBox[{"\"\<Concentration\>\"", "->", "concentration"}], ",", 
+          RowBox[{"\"\<ScaleFactor\>\"", "->", "scaleFactor"}], ",", 
+          RowBox[{
+          "\"\<ScaleFactorForBinarization\>\"", "->", 
+           "scaleFactorForBinarization"}], ",", 
+          RowBox[{"\"\<ImageTile\>\"", "->", 
+           RowBox[{"Image", "[", 
+            RowBox[{"data", "/", "scaleFactor"}], "]"}]}], ",", 
+          RowBox[{"\"\<BinarizedImage\>\"", "->", "binarized"}], ",", 
+          RowBox[{"\"\<CircleFit\>\"", "->", "visualization"}], ",", 
+          RowBox[{"\"\<CircleParameters\>\"", "->", "disk1"}], ",", 
+          RowBox[{"\"\<FitRadius\>\"", "->", 
+           RowBox[{"disk1", "[", 
+            RowBox[{"[", "2", "]"}], "]"}]}], ",", 
+          RowBox[{"\"\<RadiusForCalculations\>\"", "->", 
+           RowBox[{"(", "radius", ")"}]}], ",", 
+          RowBox[{"\"\<TileBoundaries\>\"", "->", 
+           RowBox[{"Normal", "[", 
+            RowBox[{"standardCurveChamberData", "[", 
+             RowBox[{"1", ",", "\"\<TileBoundaries\>\""}], "]"}], "]"}]}], 
+          ",", 
+          RowBox[{"\"\<TileCoordinates\>\"", "->", 
+           RowBox[{"disk1", "[", 
+            RowBox[{"[", "1", "]"}], "]"}]}], ",", 
+          RowBox[{"\"\<AbsoluteCoordinates\>\"", "->", "absolutePosition"}], 
+          ",", 
+          RowBox[{"\"\<SummedIntensity\>\"", "->", "pixelsWithinCircleSum"}], 
+          ",", 
+          RowBox[{
+          "\"\<MedianIntensity\>\"", "->", "pixelsWithinCircleMedian"}], ",", 
+          
+          RowBox[{"\"\<Method\>\"", "->", 
+           RowBox[{"Normal", "[", 
+            RowBox[{"standardCurveChamberData", "[", 
+             RowBox[{"1", ",", "\"\<Method\>\""}], "]"}], "]"}]}], ",", 
+          RowBox[{"\"\<QC\>\"", "->", 
+           RowBox[{"Normal", "[", 
+            RowBox[{"standardCurveChamberData", "[", 
+             RowBox[{"1", ",", "\"\<QC\>\""}], "]"}], "]"}]}]}], "}"}], 
+        "]"}]}]}]}], "\[IndentingNewLine]", "\[IndentingNewLine]", "]"}]}], 
+  "\[IndentingNewLine]", "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"generateFullChipDataset", "[", 
+    RowBox[{
+    "image_", ",", "coords_", ",", "concentration_", ",", "scaleFactor_", ",",
+      "scaleFactorForBinarization_", ",", "radius_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", "}"}], ",", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+     RowBox[{"Dataset", "[", 
+      RowBox[{"Flatten", "[", 
+       RowBox[{
+        RowBox[{"Table", "[", 
+         RowBox[{
+          RowBox[{"quantifyImageTile", "[", 
+           RowBox[{
+           "image", ",", "coords", ",", "column", ",", "row", ",", 
+            "concentration", ",", "scaleFactor", ",", 
+            "scaleFactorForBinarization", ",", "radius"}], "]"}], ",", 
+          RowBox[{"{", 
+           RowBox[{"row", ",", "1", ",", "56"}], "}"}], ",", 
+          RowBox[{"{", 
+           RowBox[{"column", ",", "1", ",", "28"}], "}"}]}], "]"}], ",", 
+        "1"}], "]"}], "]"}]}], "\[IndentingNewLine]", "\[IndentingNewLine]", 
+    "]"}]}], "\[IndentingNewLine]", "\[IndentingNewLine]", 
+  RowBox[{"(*", " ", 
+   RowBox[{
+   "use", " ", "function", " ", "below", " ", "if", " ", "chip", " ", 
+    "position", " ", "unchanged", " ", "for", " ", "standard", " ", 
+    "series"}], " ", "*)"}], "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"generateFullChipDatasetWithExistingPositions", "[", 
+    RowBox[{
+    "image_", ",", "referenceDataset_", ",", "concentration_", ",", 
+     "maxConcentration_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", "}"}], ",", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+     RowBox[{
+      RowBox[{"standardCurveChamberData", "=", 
+       RowBox[{"referenceDataset", "[", 
+        RowBox[{"Select", "[", 
+         RowBox[{
+          RowBox[{"#Indices", "==", 
+           RowBox[{"{", 
+            RowBox[{"1", ",", "1"}], "}"}]}], "&"}], "]"}], "]"}]}], ";", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"scaleFactor", "=", 
+       RowBox[{"Normal", "[", 
+        RowBox[{"standardCurveChamberData", "[", 
+         RowBox[{"1", ",", "\"\<ScaleFactor\>\""}], "]"}], "]"}]}], ";", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"scaleFactorForBinarization", "=", 
+       RowBox[{"Normal", "[", 
+        RowBox[{"standardCurveChamberData", "[", 
+         RowBox[{"1", ",", "\"\<ScaleFactorForBinarization\>\""}], "]"}], 
+        "]"}]}], ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"radius", "=", 
+       RowBox[{"Normal", "[", 
+        RowBox[{"standardCurveChamberData", "[", 
+         RowBox[{"1", ",", "\"\<RadiusForCalculations\>\""}], "]"}], "]"}]}], 
+      ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"Dataset", "[", 
+       RowBox[{"Flatten", "[", 
+        RowBox[{
+         RowBox[{"Table", "[", 
+          RowBox[{
+           RowBox[{"quantifyImageTileWithExistingPositions", "[", 
+            RowBox[{"image", ",", "referenceDataset", ",", 
+             RowBox[{"{", 
+              RowBox[{"column", ",", "row"}], "}"}], ",", "concentration", 
+             ",", "maxConcentration"}], "]"}], ",", 
+           RowBox[{"{", 
+            RowBox[{"row", ",", "1", ",", "56"}], "}"}], ",", 
+           RowBox[{"{", 
+            RowBox[{"column", ",", "1", ",", "28"}], "}"}]}], "]"}], ",", 
+         "1"}], "]"}], "]"}]}]}], "\[IndentingNewLine]", 
+    "\[IndentingNewLine]", "]"}]}], "\[IndentingNewLine]", 
+  "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"generateKineticTimecourse", "[", 
+    RowBox[{
+    "filename_", ",", "time_", ",", "concentration_", ",", "uniqueID_", ",", 
+     "referenceDataset_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"im1", ",", "dataset"}], "}"}], ",", "\[IndentingNewLine]", 
+     "\[IndentingNewLine]", 
+     RowBox[{
+      RowBox[{"im1", "=", 
+       RowBox[{"importImage", "[", 
+        RowBox[{"filename", ",", "3", ",", "Pi"}], "]"}]}], ";", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"dataset", "=", 
+       RowBox[{
+        RowBox[{"generateFullChipDatasetWithExistingPositions", "[", 
+         RowBox[{
+         "im1", ",", "referenceDataset", ",", "concentration", ",", 
+          "concentration"}], "]"}], "[", 
+        RowBox[{"All", ",", 
+         RowBox[{
+          RowBox[{"Append", "[", 
+           RowBox[{"#", ",", 
+            RowBox[{"{", 
+             RowBox[{
+              RowBox[{"\"\<Time\>\"", "->", "time"}], ",", 
+              RowBox[{"\"\<UniqueID\>\"", "->", "uniqueID"}]}], "}"}]}], 
+           "]"}], "&"}]}], "]"}]}]}]}], "]"}]}], "\[IndentingNewLine]", 
+  "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"generateKineticTimecourseWithMovement", "[", 
+    RowBox[{
+    "filename_", ",", "time_", ",", "concentration_", ",", "uniqueID_", ",", 
+     "referenceDataset_", ",", "coords_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", 
+      RowBox[{"im1", ",", "dataset"}], "}"}], ",", "\[IndentingNewLine]", 
+     "\[IndentingNewLine]", 
+     RowBox[{
+      RowBox[{"im1", "=", 
+       RowBox[{"importImage", "[", 
+        RowBox[{"filename", ",", "3", ",", "Pi"}], "]"}]}], ";", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"standardCurveChamberData", "=", 
+       RowBox[{"referenceDataset", "[", 
+        RowBox[{"Select", "[", 
+         RowBox[{
+          RowBox[{"#Indices", "==", 
+           RowBox[{"{", 
+            RowBox[{"1", ",", "1"}], "}"}]}], "&"}], "]"}], "]"}]}], ";", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"scaleFactor", "=", 
+       RowBox[{"Normal", "[", 
+        RowBox[{"standardCurveChamberData", "[", 
+         RowBox[{"1", ",", "\"\<ScaleFactor\>\""}], "]"}], "]"}]}], ";", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"scaleFactorForBinarization", "=", 
+       RowBox[{"Normal", "[", 
+        RowBox[{"standardCurveChamberData", "[", 
+         RowBox[{"1", ",", "\"\<ScaleFactorForBinarization\>\""}], "]"}], 
+        "]"}]}], ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"radius", "=", 
+       RowBox[{"Normal", "[", 
+        RowBox[{"standardCurveChamberData", "[", 
+         RowBox[{"1", ",", "\"\<RadiusForCalculations\>\""}], "]"}], "]"}]}], 
+      ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"dataset", "=", 
+       RowBox[{
+        RowBox[{"generateFullChipDataset", "[", 
+         RowBox[{
+         "im1", ",", "coords", ",", "concentration", ",", "scaleFactor", ",", 
+          "scaleFactorForBinarization", ",", "radius"}], "]"}], "[", 
+        RowBox[{"All", ",", 
+         RowBox[{
+          RowBox[{"Append", "[", 
+           RowBox[{"#", ",", 
+            RowBox[{"{", 
+             RowBox[{
+              RowBox[{"\"\<Time\>\"", "->", "time"}], ",", 
+              RowBox[{"\"\<UniqueID\>\"", "->", "uniqueID"}]}], "}"}]}], 
+           "]"}], "&"}]}], "]"}]}]}]}], "]"}]}], "\[IndentingNewLine]", 
+  "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"safeExport", "[", 
+    RowBox[{"file_String", ",", "args___"}], "]"}], ":=", 
+   RowBox[{"If", "[", 
+    RowBox[{
+     RowBox[{
+     "ChoiceDialog", "[", "\"\<Is export filename correct?\>\"", "]"}], ",", 
+     RowBox[{"If", "[", 
+      RowBox[{
+       RowBox[{
+        RowBox[{"!", 
+         RowBox[{"FileExistsQ", "[", "file", "]"}]}], "||", 
+        RowBox[{
+        "ChoiceDialog", "[", "\"\<File already exists. Overwrite?\>\"", 
+         "]"}]}], ",", 
+       RowBox[{"Export", "[", 
+        RowBox[{"file", ",", "args"}], "]"}], ",", "$Failed"}], "]"}], ",", 
+     "$Failed"}], "]"}]}], "\[IndentingNewLine]", 
+  "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"exportToCSV", "[", 
+    RowBox[{"filename_", ",", "dataset_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", "}"}], ",", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+     RowBox[{
+      RowBox[{"normalizedDataset", "=", 
+       RowBox[{"Normal", "[", "dataset", "]"}]}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"replaced", "=", 
+       RowBox[{"Fold", "[", 
+        RowBox[{
+         RowBox[{
+          RowBox[{"Replace", "[", 
+           RowBox[{"#1", ",", "#2", ",", "Infinity"}], "]"}], "&"}], ",", 
+         "normalizedDataset", ",", 
+         RowBox[{"{", 
+          RowBox[{
+           RowBox[{"_FittedModel", "\[Rule]", "\"\<NaN\>\""}], ",", 
+           RowBox[{"_Graphics", "\[Rule]", "\"\<NaN\>\""}], ",", 
+           RowBox[{"_Image", "\[Rule]", "\"\<NaN\>\""}], ",", 
+           RowBox[{"_NonlinearModelFit", "\[Rule]", "\"\<NaN\>\""}], ",", 
+           RowBox[{"_Times", "\[Rule]", "\"\<NaN\>\""}], ",", 
+           RowBox[{"_Overlay", "\[Rule]", "\"\<NaN\>\""}], ",", 
+           RowBox[{"_ReplaceAll", "\[Rule]", "\"\<NaN\>\""}]}], "}"}]}], 
+        "]"}]}], ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"headers", "=", 
+       RowBox[{"Keys", "[", 
+        RowBox[{"replaced", "[", 
+         RowBox[{"[", "1", "]"}], "]"}], "]"}]}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"(*", 
+       RowBox[{
+        RowBox[{"values", "=", 
+         RowBox[{"Map", "[", 
+          RowBox[{"replaceBracketsBack", ",", 
+           RowBox[{"Values", "[", "replaced", "]"}], ",", 
+           RowBox[{"{", "2", "}"}]}], "]"}]}], ";"}], "*)"}], 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"values", "=", 
+       RowBox[{"Values", "[", "replaced", "]"}]}], ";", "\n", 
+      "\[IndentingNewLine]", 
+      RowBox[{"datasetForExport", "=", 
+       RowBox[{"Prepend", "[", 
+        RowBox[{"values", ",", "headers"}], "]"}]}], ";", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"safeExport", "[", 
+       RowBox[{"filename", ",", "datasetForExport", ",", "\"\<Data\>\""}], 
+       "]"}]}]}], "\[IndentingNewLine]", "\[IndentingNewLine]", "]"}]}], 
+  "\[IndentingNewLine]", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+  RowBox[{"(*", " ", 
+   RowBox[{
+    RowBox[{
+    "functions", " ", "for", " ", "processing", " ", "and", " ", "analyzing", 
+     " ", "on"}], "-", 
+    RowBox[{"chip", " ", "standard", " ", "curves", " ", 
+     RowBox[{"(", 
+      RowBox[{"linear", " ", "and", " ", "PBP"}], ")"}]}]}], " ", "*)"}], 
+  "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"fitStandardCurve", "[", 
+    RowBox[{"indices_", ",", "fluorophore_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", "}"}], ",", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+     RowBox[{
+      RowBox[{"standardData", "=", 
+       RowBox[{"Values", "[", 
+        RowBox[{"Normal", "[", 
+         RowBox[{
+          RowBox[{"joined", "[", 
+           RowBox[{"Select", "[", 
+            RowBox[{
+             RowBox[{"#Indices", "==", "indices"}], "&"}], "]"}], "]"}], "[", 
+          
+          RowBox[{"All", ",", 
+           RowBox[{"{", 
+            RowBox[{"\"\<Concentration\>\"", ",", "\"\<MedianIntensity\>\""}],
+             "}"}]}], "]"}], "]"}], "]"}]}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"slopeFit", "=", 
+       RowBox[{"LinearModelFit", "[", 
+        RowBox[{"standardData", ",", "x", ",", "x"}], "]"}]}], ";", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"fitPlot", "=", 
+       RowBox[{"Show", "[", 
+        RowBox[{
+         RowBox[{"ListPlot", "[", 
+          RowBox[{"standardData", ",", 
+           RowBox[{"AspectRatio", "->", "1"}], ",", 
+           RowBox[{"PlotStyle", "->", 
+            RowBox[{"PointSize", "[", "0.03", "]"}]}]}], "]"}], ",", 
+         RowBox[{"Plot", "[", 
+          RowBox[{
+           RowBox[{"slopeFit", "[", "x", "]"}], ",", 
+           RowBox[{"{", 
+            RowBox[{"x", ",", "0", ",", 
+             RowBox[{"Max", "[", 
+              RowBox[{"standardData", "[", 
+               RowBox[{"[", 
+                RowBox[{"All", ",", "1"}], "]"}], "]"}], "]"}]}], "}"}]}], 
+          "]"}], ",", 
+         RowBox[{"Frame", "->", "True"}], ",", 
+         RowBox[{"Axes", "->", "False"}], ",", 
+         RowBox[{"PlotRange", "->", 
+          RowBox[{"{", 
+           RowBox[{"0", ",", "All"}], "}"}]}], ",", 
+         RowBox[{"FrameStyle", "->", 
+          RowBox[{"Directive", "[", 
+           RowBox[{"Black", ",", "20", ",", 
+            RowBox[{"Thickness", "[", "0.002", "]"}]}], "]"}]}], ",", 
+         RowBox[{"FrameLabel", "->", 
+          RowBox[{"{", 
+           RowBox[{
+            RowBox[{"fluorophore", "<>", "\"\< (\[Mu]M)\>\""}], ",", 
+            "\"\<Fluorescence Intensity\>\""}], "}"}]}], ",", 
+         RowBox[{"Epilog", "->", 
+          RowBox[{"Inset", "[", 
+           RowBox[{
+            RowBox[{"Style", "[", 
+             RowBox[{
+              RowBox[{"ToString", "[", "indices", "]"}], ",", "Black", ",", 
+              "20"}], "]"}], ",", 
+            RowBox[{"Scaled", "[", 
+             RowBox[{"{", 
+              RowBox[{"0.7", ",", "0.2"}], "}"}], "]"}]}], "]"}]}]}], "]"}]}],
+       ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"Association", "[", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"\"\<Indices\>\"", "->", "indices"}], ",", 
+         RowBox[{"\"\<StandardCurveSlope\>\"", "->", 
+          RowBox[{"slopeFit", "[", 
+           RowBox[{"[", 
+            RowBox[{"1", ",", "2", ",", "2"}], "]"}], "]"}]}], ",", 
+         RowBox[{"\"\<StandardCurveIntercept\>\"", "->", 
+          RowBox[{"slopeFit", "[", 
+           RowBox[{"[", 
+            RowBox[{"1", ",", "2", ",", "1"}], "]"}], "]"}]}], ",", 
+         RowBox[{"\"\<StandardCurveR2\>\"", "->", 
+          RowBox[{"slopeFit", "[", "\"\<RSquared\>\"", "]"}]}], ",", 
+         RowBox[{"\"\<StandardCurveFitPlot\>\"", "->", "fitPlot"}]}], "}"}], 
+       "]"}]}]}], "\[IndentingNewLine]", "\[IndentingNewLine]", "]"}]}], 
+  "\[IndentingNewLine]", "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"isotherm", "[", 
+    RowBox[{"kd_", ",", "ptot_", ",", "scale_", ",", "offset_", ",", "x_"}], 
+    "]"}], ":=", 
+   RowBox[{
+    RowBox[{
+     RowBox[{"(", 
+      RowBox[{"0.5", "*", 
+       RowBox[{"(", 
+        RowBox[{
+         RowBox[{"(", 
+          RowBox[{"kd", "+", "x", "+", "ptot"}], ")"}], "-", 
+         RowBox[{
+          RowBox[{"(", 
+           RowBox[{
+            RowBox[{
+             RowBox[{"(", 
+              RowBox[{"kd", "+", "x", "+", "ptot"}], ")"}], "^", "2"}], "-", 
+            RowBox[{"(", 
+             RowBox[{"4", "*", "x", "*", "ptot"}], ")"}]}], ")"}], "^", 
+          "0.5"}]}], ")"}]}], ")"}], "*", "scale"}], "+", "offset"}]}], 
+  "\[IndentingNewLine]", "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"inverseIsotherm", "[", 
+    RowBox[{
+    "kd_", ",", "ptot_", ",", "scale_", ",", "offset_", ",", 
+     "fluorescence_"}], "]"}], ":=", 
+   RowBox[{
+    RowBox[{"(", 
+     RowBox[{"1.`", " ", 
+      RowBox[{"(", 
+       RowBox[{
+        RowBox[{"1.`", " ", 
+         SuperscriptBox["fluorescence", "2"]}], "-", 
+        RowBox[{"2.`", " ", "fluorescence", " ", "offset"}], "+", 
+        RowBox[{"1.`", " ", 
+         SuperscriptBox["offset", "2"]}], "-", 
+        RowBox[{"1.`", " ", "fluorescence", " ", "kd", " ", "scale"}], "+", 
+        RowBox[{"1.`", " ", "kd", " ", "offset", " ", "scale"}], "-", 
+        RowBox[{"1.`", " ", "fluorescence", " ", "ptot", " ", "scale"}], "+", 
+        
+        RowBox[{"1.`", " ", "offset", " ", "ptot", " ", "scale"}]}], ")"}]}], 
+     ")"}], "/", 
+    RowBox[{"(", 
+     RowBox[{"scale", " ", 
+      RowBox[{"(", 
+       RowBox[{"fluorescence", "-", 
+        RowBox[{"1.`", " ", "offset"}], "-", 
+        RowBox[{"1.`", " ", "ptot", " ", "scale"}]}], ")"}]}], ")"}]}]}], 
+  "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"fitPhosphateSensorStandardCurve", "[", 
+    RowBox[{"dataset_", ",", "indices_", ",", "pbpConc_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", "}"}], ",", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+     RowBox[{
+      RowBox[{"standardData", "=", 
+       RowBox[{"Values", "[", 
+        RowBox[{"Normal", "[", 
+         RowBox[{
+          RowBox[{"dataset", "[", 
+           RowBox[{"Select", "[", 
+            RowBox[{
+             RowBox[{"#Indices", "==", "indices"}], "&"}], "]"}], "]"}], "[", 
+          
+          RowBox[{"All", ",", 
+           RowBox[{"{", 
+            RowBox[{"\"\<Concentration\>\"", ",", "\"\<MedianIntensity\>\""}],
+             "}"}]}], "]"}], "]"}], "]"}]}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"dataPlot", "=", 
+       RowBox[{"ListPlot", "[", 
+        RowBox[{"standardData", ",", 
+         RowBox[{"Frame", "->", "True"}], ",", 
+         RowBox[{"Axes", "->", "False"}], ",", 
+         RowBox[{"PlotRange", "->", "All"}], ",", 
+         RowBox[{"PlotStyle", "->", 
+          RowBox[{"PointSize", "[", "0.035", "]"}]}], ",", 
+         RowBox[{"FrameStyle", "->", 
+          RowBox[{"Directive", "[", 
+           RowBox[{"Black", ",", "20", ",", 
+            RowBox[{"Thickness", "[", "0.002", "]"}]}], "]"}]}], ",", 
+         RowBox[{"FrameLabel", "->", 
+          RowBox[{"{", 
+           RowBox[{
+            RowBox[{"Style", "[", 
+             RowBox[{
+             "\"\<[\!\(\*SubscriptBox[\(P\), \(i\)]\)] (\[Mu]M)\>\"", ",", 
+              RowBox[{"SingleLetterItalics", "->", "False"}]}], "]"}], ",", 
+            "\"\<Fluorescence\>\""}], "}"}]}], ",", 
+         RowBox[{"Epilog", "->", 
+          RowBox[{"Inset", "[", 
+           RowBox[{
+            RowBox[{"Style", "[", 
+             RowBox[{
+              RowBox[{"ToString", "[", "indices", "]"}], ",", "Black", ",", 
+              "20"}], "]"}], ",", 
+            RowBox[{"Scaled", "[", 
+             RowBox[{"{", 
+              RowBox[{"0.7", ",", "0.2"}], "}"}], "]"}]}], "]"}]}], ",", 
+         RowBox[{"ImageSize", "->", "400"}]}], "]"}]}], ";", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"curveFit", "=", 
+       RowBox[{"NonlinearModelFit", "[", 
+        RowBox[{"standardData", ",", 
+         RowBox[{"{", 
+          RowBox[{
+           RowBox[{"isotherm", "[", 
+            RowBox[{
+            "kd", ",", "ptot", ",", "scale", ",", "offset", ",", "x"}], "]"}],
+            ",", 
+           RowBox[{
+            RowBox[{"kd", ">", "0.05"}], "&&", 
+            RowBox[{"kd", "<", "2"}]}], ",", 
+           RowBox[{"offset", ">", "0"}], ",", 
+           RowBox[{
+            RowBox[{"ptot", ">", 
+             RowBox[{"(", 
+              RowBox[{"pbpConc", "-", "50"}], ")"}]}], "&&", 
+            RowBox[{"ptot", "<", 
+             RowBox[{"(", 
+              RowBox[{"pbpConc", "+", "25"}], ")"}]}]}]}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"kd", ",", "ptot", ",", "scale", ",", "offset"}], "}"}], 
+         ",", "x"}], "]"}]}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"fitPlot", "=", 
+       RowBox[{"Show", "[", 
+        RowBox[{"dataPlot", ",", 
+         RowBox[{"Plot", "[", 
+          RowBox[{
+           RowBox[{"curveFit", "[", "pi", "]"}], ",", 
+           RowBox[{"{", 
+            RowBox[{"pi", ",", "0", ",", 
+             RowBox[{"Max", "[", 
+              RowBox[{"standardData", "[", 
+               RowBox[{"[", 
+                RowBox[{"All", ",", "1"}], "]"}], "]"}], "]"}]}], "}"}], ",", 
+           
+           RowBox[{"Frame", "->", "True"}], ",", 
+           RowBox[{"Axes", "->", "False"}], ",", 
+           RowBox[{"PlotRange", "->", "All"}], ",", 
+           RowBox[{"FrameStyle", "->", 
+            RowBox[{"Directive", "[", 
+             RowBox[{"Black", ",", "20", ",", 
+              RowBox[{"Thickness", "[", "0.002", "]"}]}], "]"}]}], ",", 
+           RowBox[{"FrameLabel", "->", 
+            RowBox[{"{", 
+             RowBox[{
+              RowBox[{"Style", "[", 
+               RowBox[{
+               "\"\<[\!\(\*SubscriptBox[\(P\), \(i\)]\)] (\[Mu]M)\>\"", ",", 
+                RowBox[{"SingleLetterItalics", "->", "False"}]}], "]"}], ",", 
+              "\"\<Fluorescence\>\""}], "}"}]}], ",", 
+           RowBox[{"Epilog", "->", 
+            RowBox[{"Inset", "[", 
+             RowBox[{
+              RowBox[{"Style", "[", 
+               RowBox[{
+                RowBox[{"ToString", "[", "indices", "]"}], ",", "Black", ",", 
+                "20"}], "]"}], ",", 
+              RowBox[{"Scaled", "[", 
+               RowBox[{"{", 
+                RowBox[{"0.7", ",", "0.2"}], "}"}], "]"}]}], "]"}]}]}], 
+          "]"}]}], "]"}]}], ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"Association", "[", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"\"\<Indices\>\"", "->", "indices"}], ",", 
+         RowBox[{"\"\<PhosphateSensorConcentration\>\"", "->", "pbpConc"}], 
+         ",", 
+         RowBox[{"\"\<StandardCurveParameters\>\"", "->", 
+          RowBox[{"curveFit", "[", "\"\<BestFitParameters\>\"", "]"}]}], ",", 
+         
+         RowBox[{"\"\<StandardCurveR2\>\"", "->", 
+          RowBox[{"curveFit", "[", "\"\<RSquared\>\"", "]"}]}], ",", 
+         RowBox[{"\"\<StandardCurveFitPlot\>\"", "->", "fitPlot"}], ",", 
+         RowBox[{"\"\<PBPKd\>\"", "->", 
+          RowBox[{"(", 
+           RowBox[{"kd", "/.", 
+            RowBox[{"curveFit", "[", "\"\<BestFitParameters\>\"", "]"}]}], 
+           ")"}]}], ",", 
+         RowBox[{"\"\<PBPPtot\>\"", "->", 
+          RowBox[{"(", 
+           RowBox[{"ptot", "/.", 
+            RowBox[{"curveFit", "[", "\"\<BestFitParameters\>\"", "]"}]}], 
+           ")"}]}], ",", 
+         RowBox[{"\"\<PBPScale\>\"", "->", 
+          RowBox[{"(", 
+           RowBox[{"scale", "/.", 
+            RowBox[{"curveFit", "[", "\"\<BestFitParameters\>\"", "]"}]}], 
+           ")"}]}], ",", 
+         RowBox[{"\"\<PBPOffset\>\"", "->", 
+          RowBox[{"(", 
+           RowBox[{"offset", "/.", 
+            RowBox[{"curveFit", "[", "\"\<BestFitParameters\>\"", "]"}]}], 
+           ")"}]}]}], "}"}], "]"}]}]}], "\[IndentingNewLine]", 
+    "\[IndentingNewLine]", "]"}]}], " ", 
+  "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"convertRFUtoPi", "[", 
+    RowBox[{
+    "PBPKd_", ",", "PBPPtot_", ",", "PBPScale_", ",", "PBPOffset_", ",", 
+     "MedianIntensity_"}], "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", "pi", "}"}], ",", "\[IndentingNewLine]", 
+     "\[IndentingNewLine]", 
+     RowBox[{
+      RowBox[{"pi", "=", 
+       RowBox[{"inverseIsotherm", "[", 
+        RowBox[{
+        "PBPKd", ",", "PBPPtot", ",", "PBPScale", ",", "PBPOffset", ",", 
+         "MedianIntensity"}], "]"}]}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"ptot", "=", "PBPPtot"}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"sensorMax", "=", 
+       RowBox[{"isotherm", "[", 
+        RowBox[{
+        "PBPKd", ",", "PBPPtot", ",", "PBPScale", ",", "PBPOffset", ",", 
+         "1000"}], "]"}]}], ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{
+         RowBox[{"pi", "<=", "ptot"}], "&&", 
+         RowBox[{"MedianIntensity", "<", "sensorMax"}]}], ",", "pi", ",", 
+        "ptot"}], "]"}]}]}], "\[IndentingNewLine]", "\[IndentingNewLine]", 
+    "]"}]}], "\[IndentingNewLine]", "\[IndentingNewLine]", 
+  "\[IndentingNewLine]", 
+  RowBox[{"(*", " ", 
+   RowBox[{"kinetic", " ", "analysis", " ", "functions"}], " ", "*)"}], 
+  "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"sortFilenames", "[", "path_", "]"}], ":=", 
+   RowBox[{"Module", "[", 
+    RowBox[{
+     RowBox[{"{", "}"}], ",", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+     RowBox[{
+      RowBox[{"SetDirectory", "[", "path", "]"}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"filenames", "=", 
+       RowBox[{"FileNames", "[", "]"}]}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"test1", "=", 
+       RowBox[{"StringSplit", "[", 
+        RowBox[{
+         RowBox[{"filenames", "[", 
+          RowBox[{"[", "1", "]"}], "]"}], ",", "\"\<_\>\""}], "]"}]}], ";", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"test2", "=", 
+       RowBox[{"StringSplit", "[", 
+        RowBox[{
+         RowBox[{"filenames", "[", 
+          RowBox[{"[", "2", "]"}], "]"}], ",", "\"\<_\>\""}], "]"}]}], ";", 
+      "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"timestampPosition", "=", 
+       RowBox[{
+        RowBox[{"Select", "[", 
+         RowBox[{
+          RowBox[{"Table", "[", 
+           RowBox[{
+            RowBox[{"{", 
+             RowBox[{"n", ",", 
+              RowBox[{"SameQ", "[", 
+               RowBox[{
+                RowBox[{"test1", "[", 
+                 RowBox[{"[", "n", "]"}], "]"}], ",", 
+                RowBox[{"test2", "[", 
+                 RowBox[{"[", "n", "]"}], "]"}]}], "]"}]}], "}"}], ",", 
+            RowBox[{"{", 
+             RowBox[{"n", ",", "1", ",", 
+              RowBox[{"Length", "[", "test1", "]"}]}], "}"}]}], "]"}], ",", 
+          RowBox[{
+           RowBox[{
+            RowBox[{"#", "[", 
+             RowBox[{"[", "2", "]"}], "]"}], "==", "False"}], "&"}]}], "]"}], 
+        "[", 
+        RowBox[{"[", 
+         RowBox[{"1", ",", "1"}], "]"}], "]"}]}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"sortedList", "=", 
+       RowBox[{"Sort", "[", 
+        RowBox[{"filenames", ",", 
+         RowBox[{
+          RowBox[{
+           RowBox[{"ToExpression", "[", 
+            RowBox[{
+             RowBox[{"StringSplit", "[", 
+              RowBox[{
+               RowBox[{"StringDelete", "[", 
+                RowBox[{
+                 RowBox[{"StringDelete", "[", 
+                  RowBox[{"#1", ",", "\"\<uM\>\""}], "]"}], ",", 
+                 "\"\<.nef\>\""}], "]"}], ",", "\"\<_\>\""}], "]"}], "[", 
+             RowBox[{"[", "timestampPosition", "]"}], "]"}], "]"}], "<", 
+           RowBox[{"ToExpression", "[", 
+            RowBox[{
+             RowBox[{"StringSplit", "[", 
+              RowBox[{
+               RowBox[{"StringDelete", "[", 
+                RowBox[{
+                 RowBox[{"StringDelete", "[", 
+                  RowBox[{"#2", ",", "\"\<uM\>\""}], "]"}], ",", 
+                 "\"\<.nef\>\""}], "]"}], ",", "\"\<_\>\""}], "]"}], "[", 
+             RowBox[{"[", "timestampPosition", "]"}], "]"}], "]"}]}], "&"}]}],
+         "]"}]}], ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+      RowBox[{"sortingVariable", "=", 
+       RowBox[{"Sort", "[", 
+        RowBox[{
+         RowBox[{
+          RowBox[{"ToExpression", "[", 
+           RowBox[{
+            RowBox[{"StringSplit", "[", 
+             RowBox[{
+              RowBox[{"StringDelete", "[", 
+               RowBox[{
+                RowBox[{"StringDelete", "[", 
+                 RowBox[{"#", ",", "\"\<uM\>\""}], "]"}], ",", 
+                "\"\<.nef\>\""}], "]"}], ",", "\"\<_\>\""}], "]"}], "[", 
+            RowBox[{"[", "timestampPosition", "]"}], "]"}], "]"}], "&"}], "/@",
+          "filenames"}], "]"}]}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"Print", "[", "sortedList", "]"}], ";", "\[IndentingNewLine]", 
+      "\[IndentingNewLine]", 
+      RowBox[{"Print", "[", "sortingVariable", "]"}]}]}], 
+    "\[IndentingNewLine]", "\[IndentingNewLine]", "]"}]}], 
+  "\[IndentingNewLine]", "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"kineticAnalysisChamber", "[", 
+   RowBox[{
+   "dataset_", ",", "chamber_", ",", "pbpConc_", ",", "PiFactor_", ",", 
+    RowBox[{"numPoints_", ":", "0"}]}], "]"}], ":=", 
+  RowBox[{"Module", "[", 
+   RowBox[{
+    RowBox[{"{", "}"}], ",", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+    RowBox[{
+     RowBox[{"chamberData", "=", 
+      RowBox[{"dataset", "[", 
+       RowBox[{"Select", "[", 
+        RowBox[{
+         RowBox[{"#Indices", "==", "chamber"}], "&"}], "]"}], "]"}]}], ";", 
+     "\[IndentingNewLine]", "\[IndentingNewLine]", 
+     RowBox[{"timecoursePi", "=", 
+      RowBox[{"Values", "[", 
+       RowBox[{"Normal", "[", 
+        RowBox[{"chamberData", "[", 
+         RowBox[{"All", ",", 
+          RowBox[{"{", 
+           RowBox[{"\"\<Time\>\"", ",", "\"\<PiConcentration\>\""}], "}"}]}], 
+         "]"}], "]"}], "]"}]}], ";", "\[IndentingNewLine]", 
+     "\[IndentingNewLine]", 
+     RowBox[{"timecourseRFU", "=", 
+      RowBox[{"Values", "[", 
+       RowBox[{"Normal", "[", 
+        RowBox[{"chamberData", "[", 
+         RowBox[{"All", ",", 
+          RowBox[{"{", 
+           RowBox[{"\"\<Time\>\"", ",", "\"\<MedianIntensity\>\""}], "}"}]}], 
+         "]"}], "]"}], "]"}]}], ";", "\[IndentingNewLine]", 
+     "\[IndentingNewLine]", 
+     RowBox[{"substrateConcentration", "=", 
+      RowBox[{"chamberData", "[", 
+       RowBox[{"1", ",", "\"\<Concentration\>\""}], "]"}]}], ";", 
+     "\[IndentingNewLine]", "\[IndentingNewLine]", 
+     RowBox[{"PBPConc", "=", 
+      RowBox[{"chamberData", "[", 
+       RowBox[{"1", ",", "\"\<PBPPtot\>\""}], "]"}]}], ";", 
+     "\[IndentingNewLine]", "\[IndentingNewLine]", 
+     RowBox[{"sensorMax", "=", 
+      RowBox[{"isotherm", "[", 
+       RowBox[{
+        RowBox[{"chamberData", "[", 
+         RowBox[{"1", ",", "\"\<PBPKd\>\""}], "]"}], ",", 
+        RowBox[{"chamberData", "[", 
+         RowBox[{"1", ",", "\"\<PBPPtot\>\""}], "]"}], ",", 
+        RowBox[{"chamberData", "[", 
+         RowBox[{"1", ",", "\"\<PBPScale\>\""}], "]"}], ",", 
+        RowBox[{"chamberData", "[", 
+         RowBox[{"1", ",", "\"\<PBPOffset\>\""}], "]"}], ",", "1000"}], 
+       "]"}]}], ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+     RowBox[{"cutoff", "=", 
+      RowBox[{"Which", "[", 
+       RowBox[{
+        RowBox[{"substrateConcentration", "<", "PBPConc"}], ",", 
+        RowBox[{"substrateConcentration", "*", "0.3", "*", "PiFactor"}], ",", 
+        
+        RowBox[{
+         RowBox[{"(", 
+          RowBox[{"substrateConcentration", "*", "0.3", "*", "PiFactor"}], 
+          ")"}], "<", 
+         RowBox[{"(", 
+          RowBox[{"PBPConc", "*", "0.7"}], ")"}]}], ",", 
+        RowBox[{"(", 
+         RowBox[{"substrateConcentration", "*", "0.3", "*", "PiFactor"}], 
+         ")"}], ",", 
+        RowBox[{
+         RowBox[{"(", 
+          RowBox[{"substrateConcentration", "*", "0.3", "*", "PiFactor"}], 
+          ")"}], ">=", 
+         RowBox[{"(", 
+          RowBox[{"PBPConc", "*", "0.7"}], ")"}]}], ",", 
+        RowBox[{"PBPConc", "*", "0.7"}]}], "]"}]}], ";", 
+     "\[IndentingNewLine]", "\[IndentingNewLine]", 
+     RowBox[{"(*", " ", 
+      RowBox[{
+      "select", " ", "number", " ", "of", " ", "points", " ", "to", " ", 
+       "fit"}], " ", "*)"}], "\[IndentingNewLine]", 
+     RowBox[{"n", "=", "1"}], ";", "\[IndentingNewLine]", 
+     RowBox[{"pointsToFit", "=", 
+      RowBox[{"{", "}"}]}], ";", "\[IndentingNewLine]", 
+     RowBox[{"Quiet", "[", 
+      RowBox[{"While", "[", 
+       RowBox[{
+        RowBox[{
+         RowBox[{
+          RowBox[{"timecoursePi", "[", 
+           RowBox[{"[", 
+            RowBox[{"n", ",", "2"}], "]"}], "]"}], "<", "cutoff"}], "&&", 
+         RowBox[{"n", "<=", 
+          RowBox[{"Length", "[", "timecoursePi", "]"}]}]}], ",", 
+        RowBox[{
+         RowBox[{"AppendTo", "[", 
+          RowBox[{"pointsToFit", ",", 
+           RowBox[{"timecoursePi", "[", 
+            RowBox[{"[", "n", "]"}], "]"}]}], "]"}], ";", 
+         RowBox[{"n", "++"}]}]}], "]"}], "]"}], ";", "\[IndentingNewLine]", 
+     "\[IndentingNewLine]", 
+     RowBox[{"pointsToFitWith3PointCheck", "=", 
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{"numPoints", "==", "0"}], ",", 
+        RowBox[{"If", "[", 
+         RowBox[{
+          RowBox[{
+           RowBox[{"Length", "[", "pointsToFit", "]"}], ">=", "3"}], ",", 
+          "pointsToFit", ",", 
+          RowBox[{"timecoursePi", "[", 
+           RowBox[{"[", 
+            RowBox[{"1", ";;", "3"}], "]"}], "]"}]}], "]"}], ",", 
+        RowBox[{"timecoursePi", "[", 
+         RowBox[{"[", 
+          RowBox[{"1", ";;", "numPoints"}], "]"}], "]"}]}], "]"}]}], ";", 
+     "\[IndentingNewLine]", "\[IndentingNewLine]", 
+     RowBox[{"initialRateFit", "=", 
+      RowBox[{"LinearModelFit", "[", 
+       RowBox[{"pointsToFitWith3PointCheck", ",", "x", ",", "x"}], "]"}]}], 
+     ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+     RowBox[{"rateFit", "=", 
+      RowBox[{
+       RowBox[{"initialRateFit", "[", "\"\<BestFitParameters\>\"", "]"}], "[", 
+       RowBox[{"[", "2", "]"}], "]"}]}], ";", "\[IndentingNewLine]", 
+     "\[IndentingNewLine]", 
+     RowBox[{"variant", "=", 
+      RowBox[{"chamberData", "[", 
+       RowBox[{"1", ",", "\"\<Variant\>\""}], "]"}]}], ";", 
+     "\[IndentingNewLine]", "\[IndentingNewLine]", 
+     RowBox[{"rfuPlot", "=", 
+      RowBox[{"ListPlot", "[", 
+       RowBox[{"timecourseRFU", ",", 
+        RowBox[{"PlotStyle", "->", 
+         RowBox[{"PointSize", "[", "0.03", "]"}]}], ",", 
+        RowBox[{"PlotRange", "->", 
+         RowBox[{"{", 
+          RowBox[{"All", ",", 
+           RowBox[{
+            RowBox[{"Max", "[", 
+             RowBox[{"timecourseRFU", "[", 
+              RowBox[{"[", 
+               RowBox[{"All", ",", "2"}], "]"}], "]"}], "]"}], "*", "1.2"}]}],
+           "}"}]}], ",", 
+        RowBox[{"Frame", "->", "True"}], ",", 
+        RowBox[{"Axes", "->", "False"}], ",", 
+        RowBox[{"FrameStyle", "->", 
+         RowBox[{"Directive", "[", 
+          RowBox[{"18", ",", "Black", ",", 
+           RowBox[{"FontFamily", "->", "\"\<Arial\>\""}]}], "]"}]}], ",", 
+        RowBox[{"AspectRatio", "->", "1"}], ",", 
+        RowBox[{"FrameLabel", "->", 
+         RowBox[{"{", 
+          RowBox[{"\"\<Time (s)\>\"", ",", 
+           RowBox[{"Style", "[", 
+            RowBox[{"\"\<RFU\>\"", ",", 
+             RowBox[{"SingleLetterItalics", "->", "False"}]}], "]"}]}], 
+          "}"}]}], ",", 
+        RowBox[{"GridLines", "->", 
+         RowBox[{"{", 
+          RowBox[{"None", ",", 
+           RowBox[{"{", "sensorMax", "}"}]}], "}"}]}], ",", 
+        RowBox[{"GridLinesStyle", "->", 
+         RowBox[{"Directive", "[", 
+          RowBox[{"Gray", ",", "Dashed", ",", 
+           RowBox[{"Thickness", "[", "0.007", "]"}]}], "]"}]}]}], "]"}]}], 
+     ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+     RowBox[{"fitPlot", "=", 
+      RowBox[{"Show", "[", 
+       RowBox[{
+        RowBox[{"Plot", "[", 
+         RowBox[{"PBPConc", ",", 
+          RowBox[{"{", 
+           RowBox[{"x", ",", 
+            RowBox[{"-", "1000"}], ",", 
+            RowBox[{
+             RowBox[{"Max", "[", 
+              RowBox[{"timecoursePi", "[", 
+               RowBox[{"[", 
+                RowBox[{"All", ",", "1"}], "]"}], "]"}], "]"}], "*", 
+             "1.05"}]}], "}"}], ",", 
+          RowBox[{"Filling", "->", "Top"}], ",", 
+          RowBox[{"FillingStyle", "->", 
+           RowBox[{"Directive", "[", 
+            RowBox[{"LightGray", ",", 
+             RowBox[{"Opacity", "[", "0.5", "]"}]}], "]"}]}], ",", 
+          RowBox[{"PlotStyle", "->", 
+           RowBox[{"Directive", "[", 
+            RowBox[{"LightGray", ",", 
+             RowBox[{"Opacity", "[", "0.0", "]"}]}], "]"}]}]}], "]"}], ",", 
+        RowBox[{"ListPlot", "[", 
+         RowBox[{"timecoursePi", ",", 
+          RowBox[{"PlotStyle", "->", 
+           RowBox[{"Directive", "[", 
+            RowBox[{
+             RowBox[{"PointSize", "[", "0.03", "]"}], ",", 
+             RowBox[{"Opacity", "[", "0.5", "]"}]}], "]"}]}]}], "]"}], ",", 
+        RowBox[{"ListPlot", "[", 
+         RowBox[{"pointsToFitWith3PointCheck", ",", 
+          RowBox[{"PlotStyle", "->", 
+           RowBox[{"PointSize", "[", "0.035", "]"}]}]}], "]"}], ",", 
+        RowBox[{"Plot", "[", 
+         RowBox[{
+          RowBox[{"initialRateFit", "[", "t", "]"}], ",", 
+          RowBox[{"{", 
+           RowBox[{"t", ",", "0", ",", 
+            RowBox[{"Max", "[", 
+             RowBox[{"timecoursePi", "[", 
+              RowBox[{"[", 
+               RowBox[{"All", ",", "1"}], "]"}], "]"}], "]"}]}], "}"}], ",", 
+          RowBox[{"PlotStyle", "->", 
+           RowBox[{"Directive", "[", 
+            RowBox[{"Dashed", ",", 
+             RowBox[{"Thickness", "[", "0.01", "]"}]}], "]"}]}]}], "]"}], ",", 
+        RowBox[{"PlotRange", "->", 
+         RowBox[{"{", 
+          RowBox[{
+           RowBox[{"{", 
+            RowBox[{"0", ",", "All"}], "}"}], ",", 
+           RowBox[{"{", 
+            RowBox[{"All", ",", 
+             RowBox[{"PBPConc", "*", "1.2"}]}], "}"}]}], "}"}]}], ",", 
+        RowBox[{"Frame", "->", "True"}], ",", 
+        RowBox[{"Axes", "->", "False"}], ",", 
+        RowBox[{"FrameStyle", "->", 
+         RowBox[{"Directive", "[", 
+          RowBox[{"18", ",", "Black", ",", 
+           RowBox[{"FontFamily", "->", "\"\<Arial\>\""}]}], "]"}]}], ",", 
+        RowBox[{"AspectRatio", "->", "1"}], ",", 
+        RowBox[{"FrameLabel", "->", 
+         RowBox[{"{", 
+          RowBox[{"\"\<Time (s)\>\"", ",", 
+           RowBox[{"Style", "[", 
+            RowBox[{
+            "\"\<[\!\(\*SubscriptBox[\(P\), \(i\)]\)] (\[Mu]M)\>\"", ",", 
+             RowBox[{"SingleLetterItalics", "->", "False"}]}], "]"}]}], 
+          "}"}]}], ",", 
+        RowBox[{"Epilog", "->", 
+         RowBox[{"{", 
+          RowBox[{
+           RowBox[{"Inset", "[", 
+            RowBox[{
+             RowBox[{"Style", "[", 
+              RowBox[{
+               RowBox[{"\"\<Chamber \>\"", "<>", 
+                RowBox[{"ToString", "[", "chamber", "]"}]}], ",", "18", ",", 
+               "Black", ",", 
+               RowBox[{"FontFamily", "->", "\"\<Arial\>\""}]}], "]"}], ",", 
+             RowBox[{"Scaled", "[", 
+              RowBox[{"{", 
+               RowBox[{"0.6", ",", "0.4"}], "}"}], "]"}]}], "]"}], ",", 
+           RowBox[{"Inset", "[", 
+            RowBox[{
+             RowBox[{"Style", "[", 
+              RowBox[{
+               RowBox[{"\"\<[S] = \>\"", "<>", 
+                RowBox[{"ToString", "[", "substrateConcentration", "]"}], 
+                "<>", "\"\< \[Mu]M\>\""}], ",", "18", ",", "Black", ",", 
+               RowBox[{"FontFamily", "->", "\"\<Arial\>\""}]}], "]"}], ",", 
+             RowBox[{"Scaled", "[", 
+              RowBox[{"{", 
+               RowBox[{"0.6", ",", "0.3"}], "}"}], "]"}]}], "]"}], ",", 
+           "\[IndentingNewLine]", 
+           RowBox[{"Inset", "[", 
+            RowBox[{
+             RowBox[{"Style", "[", 
+              RowBox[{
+               RowBox[{
+               "\"\<\!\(\*SubscriptBox[StyleBox[\"n\",FontSlant->\"Italic\"], \
+\"initial\"]\) = \>\"", "<>", 
+                RowBox[{"ToString", "[", 
+                 RowBox[{"Length", "[", "pointsToFitWith3PointCheck", "]"}], 
+                 "]"}]}], ",", "18", ",", "Black", ",", 
+               RowBox[{"FontFamily", "->", "\"\<Arial\>\""}]}], "]"}], ",", 
+             RowBox[{"Scaled", "[", 
+              RowBox[{"{", 
+               RowBox[{"0.6", ",", "0.2"}], "}"}], "]"}]}], "]"}], ",", 
+           RowBox[{"Inset", "[", 
+            RowBox[{
+             RowBox[{"Style", "[", 
+              RowBox[{
+               RowBox[{
+               "\"\<\!\(\*SubscriptBox[StyleBox[\"v\",FontSlant->\"Italic\"], \
+\"i\"]\) = \>\"", "<>", 
+                RowBox[{"ToString", "[", 
+                 RowBox[{"Round", "[", 
+                  RowBox[{"rateFit", ",", "0.001"}], "]"}], "]"}], "<>", 
+                "\"\< \[Mu]M [\!\(\*SubscriptBox[\(P\), \(i\)]\)]/s\>\""}], 
+               ",", "18", ",", "Black", ",", 
+               RowBox[{"FontFamily", "->", "\"\<Arial\>\""}], ",", 
+               RowBox[{"ColorData", "[", 
+                RowBox[{"97", ",", "1"}], "]"}], ",", 
+               RowBox[{"SingleLetterItalics", "->", "False"}]}], "]"}], ",", 
+             RowBox[{"Scaled", "[", 
+              RowBox[{"{", 
+               RowBox[{"0.6", ",", "0.1"}], "}"}], "]"}]}], "]"}]}], 
+          "}"}]}]}], "]"}]}], ";", "\[IndentingNewLine]", 
+     "\[IndentingNewLine]", 
+     RowBox[{"<|", 
+      RowBox[{
+       RowBox[{"\"\<Indices\>\"", "->", "chamber"}], ",", 
+       RowBox[{"\"\<FitPlot\>\"", "->", "fitPlot"}], ",", 
+       RowBox[{"\"\<RFUPlot\>\"", "->", "rfuPlot"}], ",", 
+       RowBox[{"\"\<FitRate\>\"", "->", "rateFit"}], ",", 
+       RowBox[{"\"\<FitR2\>\"", "->", 
+        RowBox[{"initialRateFit", "[", "\"\<RSquared\>\"", "]"}]}], ",", 
+       RowBox[{"\"\<Cutoff\>\"", "->", "cutoff"}]}], "|>"}]}]}], 
+   "\[IndentingNewLine]", "\[IndentingNewLine]", "]"}]}]}], "Input",
+ CellChangeTimes->{{3.93072109962523*^9, 3.9307211677751207`*^9}, {
+   3.9307212416013613`*^9, 3.930721262996646*^9}, {3.9307213105460443`*^9, 
+   3.930721371551951*^9}, 3.930726992903574*^9, {3.9307270238280363`*^9, 
+   3.930727053094589*^9}, {3.930727134648016*^9, 3.930727290228175*^9}, {
+   3.930727385894512*^9, 3.930727411918405*^9}, {3.930727451762495*^9, 
+   3.930727452669456*^9}, {3.930727540459115*^9, 3.930727560888747*^9}, {
+   3.9307275924521027`*^9, 3.930727616143614*^9}, 3.93072768862619*^9, {
+   3.930727828836073*^9, 3.9307278538301487`*^9}, {3.9307278849820957`*^9, 
+   3.930727888345828*^9}, {3.930728455868538*^9, 3.930728483378734*^9}, {
+   3.9307299443179417`*^9, 3.930729979024488*^9}, {3.930731850081822*^9, 
+   3.93073190071376*^9}, {3.930732145625352*^9, 3.930732151761722*^9}, {
+   3.930732285000849*^9, 3.930732298368184*^9}, {3.93073721423169*^9, 
+   3.930737295236404*^9}, {3.930737337290905*^9, 3.930737464569779*^9}, {
+   3.930737522648065*^9, 3.9307375365975933`*^9}, {3.930737576677889*^9, 
+   3.9307376638757563`*^9}, {3.93073769899228*^9, 3.930737723184901*^9}, {
+   3.93149913940974*^9, 3.9314991525594673`*^9}, {3.93186272489182*^9, 
+   3.931862764780897*^9}, {3.931863227246051*^9, 3.931863227803318*^9}, {
+   3.9318632683975887`*^9, 3.9318633187916203`*^9}, {3.93192676057646*^9, 
+   3.931926890372032*^9}, {3.931926972627596*^9, 3.931926974545746*^9}, {
+   3.9319272909268703`*^9, 3.931927297125347*^9}, {3.931928018960038*^9, 
+   3.9319280656022778`*^9}, {3.931928135951069*^9, 3.931928145525264*^9}, {
+   3.9319283994232597`*^9, 3.9319284829046373`*^9}, {3.931928587075489*^9, 
+   3.93192858784553*^9}, {3.931928657097189*^9, 3.93192865896459*^9}, {
+   3.931939577400085*^9, 3.931939644462718*^9}, {3.932016703352869*^9, 
+   3.932016722137413*^9}, {3.9320168801750298`*^9, 3.9320168822088614`*^9}, {
+   3.932019975328286*^9, 3.932020030182836*^9}, {3.932020121929954*^9, 
+   3.932020153791985*^9}, {3.9320201913409224`*^9, 3.932020192422945*^9}, {
+   3.932020315124329*^9, 3.9320203933964*^9}, {3.932020499677516*^9, 
+   3.932020566023676*^9}, {3.932021080654104*^9, 3.932021256920586*^9}, {
+   3.932021600427375*^9, 3.932021691725478*^9}, {3.932021846173047*^9, 
+   3.9320218722983017`*^9}, {3.932022845799918*^9, 3.9320228694975433`*^9}, {
+   3.934951160338067*^9, 3.934951164911376*^9}, {3.934952999172535*^9, 
+   3.934953001802086*^9}, {3.939963865218985*^9, 3.939963881194808*^9}, {
+   3.939964060338635*^9, 3.939964061252882*^9}, {3.939964135874137*^9, 
+   3.939964136186817*^9}, {3.940137108718607*^9, 3.9401371153579273`*^9}, {
+   3.940145057464795*^9, 3.940145058360024*^9}, {3.941280978301742*^9, 
+   3.941281029615488*^9}, {3.941281153406022*^9, 3.941281153542848*^9}, {
+   3.941281263950746*^9, 3.94128127550585*^9}, 3.941281307606393*^9, {
+   3.941281435206015*^9, 3.941281439084157*^9}, {3.941281504575789*^9, 
+   3.941281505054866*^9}, {3.9421237396196947`*^9, 3.942123747950788*^9}, {
+   3.942123779012559*^9, 3.942123847023642*^9}, {3.9421266304701147`*^9, 
+   3.942126650015167*^9}, {3.942141741501094*^9, 3.942141794385771*^9}, {
+   3.942733320581388*^9, 3.9427333227903757`*^9}, {3.942733922607723*^9, 
+   3.94273392386442*^9}, {3.942737445912108*^9, 3.9427374489331284`*^9}, {
+   3.942737592522077*^9, 3.942737593234437*^9}, {3.945928357386754*^9, 
+   3.945928358906362*^9}, {3.945929112588786*^9, 3.9459291144672422`*^9}, {
+   3.9484327832539787`*^9, 3.9484328692131653`*^9}, {3.948434743456356*^9, 
+   3.9484347632776318`*^9}, {3.948435108779027*^9, 3.948435116389804*^9}, {
+   3.948436397799453*^9, 3.94843641103654*^9}, {3.948436925798111*^9, 
+   3.9484369285433683`*^9}, {3.948437729095327*^9, 3.948437768400485*^9}, {
+   3.9484382860778313`*^9, 3.948438310350009*^9}, {3.948438606405748*^9, 
+   3.948438614184659*^9}, {3.94843866274214*^9, 3.948438675434319*^9}, {
+   3.948438768978133*^9, 3.948438806413625*^9}, {3.948440228204842*^9, 
+   3.948440317197155*^9}, {3.948440984785227*^9, 3.948440985743095*^9}, {
+   3.948441619075561*^9, 3.948441620304989*^9}, {3.948445234211713*^9, 
+   3.9484452601172333`*^9}, {3.948445308629457*^9, 3.948445316391859*^9}, {
+   3.948445435308599*^9, 3.948445504978764*^9}, {3.948445539981835*^9, 
+   3.948445558443914*^9}, {3.9484455978223257`*^9, 3.948445634998106*^9}, {
+   3.94844634433736*^9, 3.948446363751384*^9}, {3.948449754980072*^9, 
+   3.9484497567521467`*^9}, {3.948632993314052*^9, 3.9486329940863743`*^9}, {
+   3.948689465991644*^9, 3.948689468551292*^9}, {3.961499091361471*^9, 
+   3.9614990935143957`*^9}, {3.961500088394545*^9, 3.9615000896906424`*^9}, {
+   3.961500725003088*^9, 3.961500726835861*^9}, {3.961558369445846*^9, 
+   3.9615583738139677`*^9}, {3.961559392633045*^9, 3.961559392795395*^9}, {
+   3.9616648837671843`*^9, 3.961664905854727*^9}, {3.961665973168708*^9, 
+   3.96166603029732*^9}, {3.961666073900277*^9, 3.9616660808219624`*^9}, 
+   3.961666210472348*^9, {3.961666305813848*^9, 3.961666377687392*^9}, {
+   3.9616665057934713`*^9, 3.961666525297477*^9}, {3.961666558521593*^9, 
+   3.9616665601897163`*^9}, {3.9616667005702667`*^9, 3.961666730750511*^9}, {
+   3.961667195975978*^9, 3.961667213980083*^9}, {3.961667357593977*^9, 
+   3.961667360340391*^9}, {3.961667516529525*^9, 3.961667543156693*^9}, {
+   3.9616675799063253`*^9, 3.961667584373413*^9}, {3.9616680002000237`*^9, 
+   3.961668027288229*^9}, {3.961740090201805*^9, 3.9617400980868683`*^9}, {
+   3.9617401392860117`*^9, 3.961740231087442*^9}, {3.961740264760953*^9, 
+   3.961740266289865*^9}, {3.961741865323708*^9, 3.961741865559586*^9}, {
+   3.9617420927999277`*^9, 3.961742145240004*^9}, {3.961742262157961*^9, 
+   3.9617422875954037`*^9}, {3.961742505919073*^9, 3.961742535521536*^9}, 
+   3.961744366710294*^9, {3.961744399879784*^9, 3.9617444066350594`*^9}, {
+   3.964868759203217*^9, 3.9648687619884157`*^9}, {3.9648688025364017`*^9, 
+   3.964868803641512*^9}, {3.964868978997335*^9, 3.964868979639326*^9}, {
+   3.9648690865113173`*^9, 3.964869087399295*^9}, 3.964880553157075*^9, {
+   3.9648807690201063`*^9, 3.9648808336267767`*^9}, {3.9648809192137117`*^9, 
+   3.964880963364682*^9}, {3.964881002820232*^9, 3.9648810055633907`*^9}, {
+   3.964881047702775*^9, 3.964881162291108*^9}, {3.964881196829165*^9, 
+   3.9648812126344976`*^9}, {3.964881333071843*^9, 3.9648813342491713`*^9}, {
+   3.965008332892717*^9, 3.965008431723403*^9}, {3.965009493283723*^9, 
+   3.965009511963806*^9}, {3.96500954622899*^9, 3.965009608252034*^9}, {
+   3.965009646529262*^9, 3.9650096943756847`*^9}, {3.965009729470731*^9, 
+   3.965009752504938*^9}, {3.965009927697111*^9, 3.9650100085982533`*^9}, {
+   3.965010073668222*^9, 3.965010098358136*^9}, {3.9650101296756983`*^9, 
+   3.965010176783374*^9}, {3.965010286911722*^9, 3.965010376245122*^9}, {
+   3.9650104099395227`*^9, 3.9650105396164827`*^9}, {3.965018815152495*^9, 
+   3.965018850003997*^9}, {3.965024673580119*^9, 3.965024845068057*^9}, {
+   3.965025288271388*^9, 3.965025388963872*^9}, {3.965025435030127*^9, 
+   3.965025435918915*^9}, {3.965025688894393*^9, 3.9650257432265787`*^9}, {
+   3.965028377697736*^9, 3.965028411844819*^9}, {3.965037401250272*^9, 
+   3.9650374293879223`*^9}, {3.965037480848423*^9, 3.96503751804679*^9}, {
+   3.965037602468156*^9, 3.965037603649036*^9}, {3.965037649299851*^9, 
+   3.965037652172535*^9}, {3.965037687313135*^9, 3.965037692896603*^9}, {
+   3.9650377771439*^9, 3.965037786769669*^9}, {3.9650390225321007`*^9, 
+   3.965039023500786*^9}, {3.969774522031508*^9, 3.96977452224192*^9}, {
+   3.982041248774435*^9, 3.982041248962914*^9}, {3.98206523035614*^9, 
+   3.982065245651455*^9}, {3.98206527807789*^9, 3.982065285896709*^9}, {
+   3.982146242526482*^9, 3.982146242940428*^9}, {3.98214633113524*^9, 
+   3.982146355894868*^9}, {3.982146819349614*^9, 3.982146823721713*^9}, {
+   3.982146951918312*^9, 3.982146969414875*^9}, {3.982147010502966*^9, 
+   3.982147012782751*^9}, {3.982147391343939*^9, 3.982147392411378*^9}, {
+   3.982147510170231*^9, 3.9821475167041473`*^9}, {3.982147772007205*^9, 
+   3.9821477901033792`*^9}, {3.987826793059401*^9, 3.987826800173965*^9}, {
+   3.987826861146757*^9, 3.9878268692298603`*^9}, {3.987827296600646*^9, 
+   3.9878273140704927`*^9}, {3.987827370556645*^9, 3.987827394368999*^9}, {
+   3.987827456544153*^9, 3.987827466311878*^9}, {3.987827500310617*^9, 
+   3.987827501132395*^9}, {3.987827592730566*^9, 3.987827602434284*^9}, {
+   3.987827696874689*^9, 3.987827735875967*^9}, {3.987827780753621*^9, 
+   3.987827839918453*^9}, {3.987827899374392*^9, 3.987827920058255*^9}, {
+   3.9878280033702583`*^9, 3.9878280802853394`*^9}, {3.9878286731060867`*^9, 
+   3.9878286738526*^9}, {3.9878287069037447`*^9, 3.987828710476521*^9}, {
+   3.987829082040968*^9, 3.987829087902657*^9}, {3.987829560499906*^9, 
+   3.9878295652041616`*^9}, {3.9878402670117683`*^9, 
+   3.9878404095212584`*^9}, {3.9878404439671803`*^9, 3.987840488916844*^9}},
+ CellLabel->"In[1]:=",ExpressionUUID->"711f2026-6ec7-4102-9bc5-0931768a2960"],
+
+Cell[CellGroupData[{
+
+Cell["1. Map chamber indices and contents", "Section",
+ CellChangeTimes->{{3.9484475393682957`*^9, 3.9484475664290037`*^9}, {
+  3.948516093182392*^9, 
+  3.9485160942031507`*^9}},ExpressionUUID->"053b726d-8cd0-400f-a500-\
+09c68240c5a0"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"mapping", "=", 
+   RowBox[{"Flatten", "[", 
+    RowBox[{
+     RowBox[{"Table", "[", 
+      RowBox[{
+       RowBox[{"Association", "[", 
+        RowBox[{"{", 
+         RowBox[{
+          RowBox[{"\"\<Indices\>\"", "->", 
+           RowBox[{"{", 
+            RowBox[{"i", ",", "j"}], "}"}]}], ",", 
+          RowBox[{"\"\<ChamberID\>\"", "->", 
+           RowBox[{"Which", "[", 
+            RowBox[{
+             RowBox[{"MemberQ", "[", 
+              RowBox[{
+               RowBox[{"{", 
+                RowBox[{"26", ",", "18", ",", "10"}], "}"}], ",", "i"}], 
+              "]"}], ",", "\"\<hsPNP_C-term\>\"", ",", 
+             RowBox[{"MemberQ", "[", 
+              RowBox[{
+               RowBox[{"{", 
+                RowBox[{"25", ",", "17", ",", "9"}], "}"}], ",", "i"}], "]"}],
+              ",", "\"\<ecPNP_C-term\>\"", ",", 
+             RowBox[{"MemberQ", "[", 
+              RowBox[{
+               RowBox[{"{", 
+                RowBox[{"24", ",", "16", ",", "8"}], "}"}], ",", "i"}], "]"}],
+              ",", "\"\<hsMTAP_C-term\>\"", ",", 
+             RowBox[{"MemberQ", "[", 
+              RowBox[{
+               RowBox[{"{", 
+                RowBox[{"23", ",", "15", ",", "7"}], "}"}], ",", "i"}], "]"}],
+              ",", "\"\<tbPNP_C-term\>\"", ",", 
+             RowBox[{"MemberQ", "[", 
+              RowBox[{
+               RowBox[{"{", 
+                RowBox[{"22", ",", "14", ",", "6"}], "}"}], ",", "i"}], "]"}],
+              ",", "\"\<hsPNP_N-term\>\"", ",", 
+             RowBox[{"MemberQ", "[", 
+              RowBox[{
+               RowBox[{"{", 
+                RowBox[{"21", ",", "13", ",", "5"}], "}"}], ",", "i"}], "]"}],
+              ",", "\"\<ecPNP_N-term\>\"", ",", 
+             RowBox[{"MemberQ", "[", 
+              RowBox[{
+               RowBox[{"{", 
+                RowBox[{"20", ",", "12", ",", "4"}], "}"}], ",", "i"}], "]"}],
+              ",", "\"\<hsMTAP_N-term\>\"", ",", 
+             RowBox[{"MemberQ", "[", 
+              RowBox[{
+               RowBox[{"{", 
+                RowBox[{"19", ",", "11", ",", "3"}], "}"}], ",", "i"}], "]"}],
+              ",", "\"\<tbPNP_N-term\>\"", ",", 
+             RowBox[{"MemberQ", "[", 
+              RowBox[{"{", 
+               RowBox[{"1", ",", "2", ",", "27", ",", "28"}], "}"}], "]"}], 
+             ",", "\"\<Empty\>\""}], "]"}]}]}], "}"}], "]"}], ",", 
+       RowBox[{"{", 
+        RowBox[{"i", ",", "1", ",", "28"}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{"j", ",", "1", ",", "56", ",", "1"}], "}"}]}], "]"}], ",", 
+     "1"}], "]"}]}], ";"}]], "Input",
+ CellChangeTimes->{{3.9484475719895487`*^9, 3.948447575497129*^9}, {
+   3.948448224463608*^9, 3.948448226594124*^9}, 3.961498750452158*^9, {
+   3.9697742582374268`*^9, 3.9697742612634163`*^9}, {3.982063621933827*^9, 
+   3.982063623163136*^9}, {3.9878411650961123`*^9, 3.9878411667693253`*^9}},
+ CellLabel->"In[20]:=",ExpressionUUID->"b7841960-c6ef-4425-9515-f75b82c1a7d2"]
+}, Open  ]],
+
+Cell[CellGroupData[{
+
+Cell["2. Analyze kinetic timecourse", "Section",
+ CellChangeTimes->{{3.948516100041319*^9, 
+  3.9485161089337893`*^9}},ExpressionUUID->"22105c9c-e1a5-4348-8be5-\
+8bba66395603"],
+
+Cell["Step 1. Input parameters.", "Text",
+ CellChangeTimes->{{3.9485161232065897`*^9, 3.948516140059704*^9}, 
+   3.948519644380109*^9, {3.959403594568473*^9, 3.959403595463496*^9}, {
+   3.964878180685692*^9, 
+   3.96487819355357*^9}},ExpressionUUID->"dfdbfcf5-73ed-4b8d-9bd8-\
+630fd561aac3"],
+
+Cell[BoxData[{
+ RowBox[{
+  RowBox[{
+   RowBox[{
+   "path", "=", 
+    "\"\</Users/user/The University of Manchester Dropbox/Craig Markin/HTP \
+Microfluidics terpene synthases/TS chip data/24072026 MAF3 library round 2 \
+70_28_14_35HisG/TS_FPP_MOPS\>\""}], ";"}], "\[IndentingNewLine]", 
+  "\[IndentingNewLine]", 
+  RowBox[{"(*", 
+   RowBox[{
+    RowBox[{
+    "standardCurvePath", "=", 
+     "\"\</Users/user/The University of Manchester Dropbox/Craig \
+Markin/Nucleoside_synthases/040326_PNPs/analysis/PBP_standard_curve.wxf\>\""}]\
+, ";"}], "*)"}], "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"chipCornerCoordinates", "=", 
+    RowBox[{"{", 
+     RowBox[{
+      RowBox[{"{", 
+       RowBox[{"1299.8131211512798`", ",", "2562.796515655232"}], "}"}], ",", 
+      
+      RowBox[{"{", 
+       RowBox[{"3588.2138937153886`", ",", "2580.649386199274"}], "}"}], ",", 
+      
+      RowBox[{"{", 
+       RowBox[{"1314.3863258039926`", ",", "236.28120784556654`"}], "}"}], 
+      ",", 
+      RowBox[{"{", 
+       RowBox[{"3604.2972270129794`", ",", "245.46241942270467`"}], "}"}]}], 
+     "}"}]}], ";"}], "\[IndentingNewLine]", "\[IndentingNewLine]", 
+  RowBox[{"(*", " ", 
+   RowBox[{"set", " ", "substrate", " ", "concentration", " ", "below", " ", 
+    RowBox[{"(", "uM", ")"}]}], " ", "*)"}]}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"substrateConcentration", "=", "25.0"}], ";"}], 
+  "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"uniqueExperimentID", "=", "\"\<TS_FPP\>\""}], ";"}], 
+  "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{
+   "outputPath", "=", 
+    "\"\</Users/user/The University of Manchester Dropbox/Craig Markin/HTP \
+Microfluidics terpene synthases/TS chip data/24072026 MAF3 library round 2 \
+70_28_14_35HisG\>\""}], ";"}], "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"outputFilename", "=", "\"\<TP_FPP\>\""}], ";"}]}], "Input",
+ CellChangeTimes->{{3.9485162081661253`*^9, 3.94851629426264*^9}, {
+   3.948516326778195*^9, 3.948516363298032*^9}, {3.9485166118997173`*^9, 
+   3.9485166199887953`*^9}, {3.948516650868434*^9, 3.9485166925034733`*^9}, 
+   3.948516846813353*^9, {3.948517003165045*^9, 3.948517007157219*^9}, {
+   3.948520224817824*^9, 3.948520247574868*^9}, {3.948791370727412*^9, 
+   3.948791433084613*^9}, {3.959403725422779*^9, 3.959403754282744*^9}, 
+   3.9594037985300922`*^9, {3.9594038305620403`*^9, 3.959403836020632*^9}, {
+   3.961498784070489*^9, 3.961498891106518*^9}, {3.9614989437366323`*^9, 
+   3.961498945747666*^9}, {3.961499152196721*^9, 3.9614991875685253`*^9}, {
+   3.961669177473024*^9, 3.9616691836201973`*^9}, {3.961739494364809*^9, 
+   3.961739510009976*^9}, {3.961741234569841*^9, 3.961741258964518*^9}, {
+   3.961743751441592*^9, 3.961743766529055*^9}, {3.961744006044889*^9, 
+   3.9617440064811993`*^9}, {3.961751406168625*^9, 3.9617514159797697`*^9}, {
+   3.9617522155324707`*^9, 3.96175222804618*^9}, {3.961752951358653*^9, 
+   3.961752970769928*^9}, {3.961753338198248*^9, 3.9617533649366417`*^9}, {
+   3.963375555650428*^9, 3.963375577600012*^9}, {3.964868784351102*^9, 
+   3.964868791002349*^9}, {3.964870062274925*^9, 3.964870062853959*^9}, {
+   3.964878187123274*^9, 3.964878197725274*^9}, {3.965024654388447*^9, 
+   3.96502465467489*^9}, {3.9650268296566277`*^9, 3.9650268355478077`*^9}, {
+   3.965029152915093*^9, 3.965029164924159*^9}, {3.9650307933943996`*^9, 
+   3.9650308179965677`*^9}, {3.9650326802308064`*^9, 
+   3.9650327000072117`*^9}, {3.965034871317479*^9, 3.965034885891446*^9}, {
+   3.9697742885893917`*^9, 3.969774291717619*^9}, {3.9697743326458483`*^9, 
+   3.96977441206806*^9}, {3.969801801607966*^9, 3.96980182290932*^9}, {
+   3.969948362316983*^9, 3.969948381935952*^9}, {3.969952613537562*^9, 
+   3.969952620686946*^9}, {3.969953072348755*^9, 3.969953083802627*^9}, {
+   3.969979721281907*^9, 3.969979731627306*^9}, {3.982063641352314*^9, 
+   3.98206365811973*^9}, {3.982063749327376*^9, 3.982063782780839*^9}, {
+   3.987840755940104*^9, 3.987840783035573*^9}, {3.987840817787487*^9, 
+   3.987840818399715*^9}, {3.987840945687306*^9, 3.9878409496557903`*^9}, 
+   3.9878409987716713`*^9, {3.99440895701582*^9, 3.994408962575678*^9}, {
+   3.9944090600883303`*^9, 3.994409063306347*^9}, {3.994409551708906*^9, 
+   3.994409569796184*^9}, {3.9944096332098846`*^9, 3.994409665042848*^9}},
+ CellLabel->"In[35]:=",ExpressionUUID->"5fc65dab-0444-46d6-a684-60d7235e4ce6"],
+
+Cell["\<\
+Step 2. Input path to directory containing images into the sortFilenames \
+function below. This function will automatically parse filenames to extract \
+the times and sort them from time 0 to the end of the assay.
+\
+\>", "Text",
+ CellChangeTimes->{{3.948445855355258*^9, 3.9484459026645613`*^9}, {
+   3.948519549992229*^9, 3.948519561790421*^9}, 
+   3.9485196425141478`*^9},ExpressionUUID->"cf4c18a7-d849-45f7-a5c6-\
+1d6c24eb4dab"],
+
+Cell[BoxData[
+ RowBox[{"sortFilenames", "[", "path", "]"}]], "Input",
+ CellChangeTimes->{{3.948516408911291*^9, 3.948516409706462*^9}, {
+  3.9650106393619556`*^9, 3.9650106401333*^9}},
+ CellLabel->"In[41]:=",ExpressionUUID->"77287645-1f78-4918-a8c7-6865e23ef71d"],
+
+Cell["\<\
+Step 3. The cell below will first find chambers in each image of the assay, \
+extract and quantify fluorescence intensities as a function of time. It then \
+uses the standard curve data (imported from the StandardCurve notebook) to \
+convert from fluorescence values to concentrations.
+\
+\>", "Text",
+ CellChangeTimes->{{3.948519577430438*^9, 
+  3.948519639689817*^9}},ExpressionUUID->"5ee06391-fbdd-4d91-9b17-\
+dc221d76e0fa"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"(*", 
+   RowBox[{
+    RowBox[{"standardCurves", "=", 
+     RowBox[{"DeleteDuplicates", "[", 
+      RowBox[{
+       RowBox[{"Import", "[", "standardCurvePath", "]"}], "[", 
+       RowBox[{"All", ",", 
+        RowBox[{"{", 
+         RowBox[{
+         "\"\<Indices\>\"", ",", "\"\<PhosphateSensorConcentration\>\"", ",", 
+          "\"\<StandardCurveParameters\>\"", ",", "\"\<StandardCurveR2\>\"", 
+          ",", "\"\<StandardCurveFitPlot\>\"", ",", "\"\<PBPKd\>\"", ",", 
+          "\"\<PBPPtot\>\"", ",", "\"\<PBPScale\>\"", ",", 
+          "\"\<PBPOffset\>\""}], "}"}]}], "]"}], "]"}]}], ";"}], "*)"}], 
+  "\[IndentingNewLine]", "\[IndentingNewLine]", 
+  RowBox[{
+   RowBox[{
+    RowBox[{"im1", "=", 
+     RowBox[{"importImage", "[", 
+      RowBox[{
+       RowBox[{
+        RowBox[{"If", "[", 
+         RowBox[{
+          RowBox[{
+           RowBox[{"StringTake", "[", 
+            RowBox[{"path", ",", 
+             RowBox[{"-", "1"}]}], "]"}], "==", "\"\</\>\""}], ",", "path", 
+          ",", 
+          RowBox[{"path", "<>", "\"\</\>\""}]}], "]"}], "<>", 
+        RowBox[{"sortedList", "[", 
+         RowBox[{"[", "1", "]"}], "]"}]}], ",", "3", ",", "Pi"}], "]"}]}], 
+    ";"}], "\[IndentingNewLine]", "\[IndentingNewLine]", 
+   RowBox[{"coords", "=", 
+    RowBox[{"calculateCoords", "[", 
+     RowBox[{"im1", ",", "chipCornerCoordinates"}], "]"}]}], 
+   "\[IndentingNewLine]", "\[IndentingNewLine]", 
+   RowBox[{"quantifyImageTile", "[", 
+    RowBox[{
+    "im1", ",", "coords", ",", "1", ",", "1", ",", "substrateConcentration", 
+     ",", 
+     RowBox[{"Max", "[", "im1", "]"}], ",", "3000", ",", "15"}], "]"}], 
+   "\[IndentingNewLine]", "\[IndentingNewLine]", "disk1QC", 
+   "\[IndentingNewLine]", "\[IndentingNewLine]", 
+   RowBox[{"(*", " ", 
+    RowBox[{
+    "find", " ", "circles", " ", "in", " ", "corner", " ", "chambers", " ", 
+     "and", " ", "use", " ", "as", " ", "new", " ", "coordinates"}], " ", 
+    "*)"}], "\[IndentingNewLine]", 
+   RowBox[{"coordsNew", "=", 
+    RowBox[{"Round", "[", 
+     RowBox[{"{", 
+      RowBox[{
+       RowBox[{
+        RowBox[{"quantifyImageTile", "[", 
+         RowBox[{
+         "im1", ",", "coords", ",", "1", ",", "1", ",", 
+          "substrateConcentration", ",", 
+          RowBox[{"Max", "[", "im1", "]"}], ",", "3000", ",", "15"}], "]"}], 
+        "[", "\"\<AbsoluteCoordinates\>\"", "]"}], ",", 
+       RowBox[{
+        RowBox[{"quantifyImageTile", "[", 
+         RowBox[{
+         "im1", ",", "coords", ",", "28", ",", "1", ",", 
+          "substrateConcentration", ",", 
+          RowBox[{"Max", "[", "im1", "]"}], ",", "3000", ",", "15"}], "]"}], 
+        "[", "\"\<AbsoluteCoordinates\>\"", "]"}], ",", 
+       RowBox[{
+        RowBox[{"quantifyImageTile", "[", 
+         RowBox[{
+         "im1", ",", "coords", ",", "1", ",", "56", ",", 
+          "substrateConcentration", ",", 
+          RowBox[{"Max", "[", "im1", "]"}], ",", "3000", ",", "15"}], "]"}], 
+        "[", "\"\<AbsoluteCoordinates\>\"", "]"}], ",", 
+       RowBox[{
+        RowBox[{"quantifyImageTile", "[", 
+         RowBox[{
+         "im1", ",", "coords", ",", "28", ",", "56", ",", 
+          "substrateConcentration", ",", 
+          RowBox[{"Max", "[", "im1", "]"}], ",", "3000", ",", "15"}], "]"}], 
+        "[", "\"\<AbsoluteCoordinates\>\"", "]"}]}], "}"}], "]"}]}], 
+   "\[IndentingNewLine]", "\[IndentingNewLine]", 
+   RowBox[{"quantifyImageTile", "[", 
+    RowBox[{
+    "im1", ",", "coordsNew", ",", "1", ",", "1", ",", 
+     "substrateConcentration", ",", 
+     RowBox[{"Max", "[", "im1", "]"}], ",", "3000", ",", "15"}], "]"}], 
+   "\[IndentingNewLine]", "\[IndentingNewLine]", 
+   RowBox[{
+    RowBox[{"dataImage", "=", 
+     RowBox[{"generateFullChipDataset", "[", 
+      RowBox[{"im1", ",", "coordsNew", ",", "substrateConcentration", ",", 
+       RowBox[{"Max", "[", "im1", "]"}], ",", "3000", ",", "15"}], "]"}]}], 
+    ";"}], "\[IndentingNewLine]", "\[IndentingNewLine]", 
+   RowBox[{"Show", "[", 
+    RowBox[{"{", 
+     RowBox[{
+      RowBox[{"Image", "[", 
+       RowBox[{"im1", "/", 
+        RowBox[{"Max", "[", "im1", "]"}]}], "]"}], ",", 
+      RowBox[{"Table", "[", 
+       RowBox[{
+        RowBox[{"Graphics", "[", 
+         RowBox[{"{", 
+          RowBox[{"Red", ",", 
+           RowBox[{"Circle", "[", 
+            RowBox[{
+             RowBox[{"{", 
+              RowBox[{
+               RowBox[{
+                RowBox[{"Normal", "[", 
+                 RowBox[{"dataImage", "[", 
+                  RowBox[{"n", ",", "\"\<AbsoluteCoordinates\>\""}], "]"}], 
+                 "]"}], "[", 
+                RowBox[{"[", "2", "]"}], "]"}], ",", 
+               RowBox[{
+                RowBox[{"Length", "[", "im1", "]"}], "-", 
+                RowBox[{
+                 RowBox[{"Normal", "[", 
+                  RowBox[{"dataImage", "[", 
+                   RowBox[{"n", ",", "\"\<AbsoluteCoordinates\>\""}], "]"}], 
+                  "]"}], "[", 
+                 RowBox[{"[", "1", "]"}], "]"}]}]}], "}"}], ",", "15"}], 
+            "]"}]}], "}"}], "]"}], ",", 
+        RowBox[{"{", 
+         RowBox[{"n", ",", "1", ",", 
+          RowBox[{"28", "*", "56"}]}], "}"}]}], "]"}]}], "}"}], 
+    "]"}]}]}]], "Input",
+ CellChangeTimes->{{3.945839075068984*^9, 3.945839075975122*^9}, {
+   3.9458393540038843`*^9, 3.945839371493103*^9}, {3.94583975182373*^9, 
+   3.9458397734401817`*^9}, {3.945839827568109*^9, 3.9458398362281*^9}, {
+   3.9458420854326363`*^9, 3.945842086628066*^9}, {3.945929153305191*^9, 
+   3.9459291546166267`*^9}, {3.9472420090362883`*^9, 
+   3.9472420102465143`*^9}, {3.948436952805873*^9, 3.9484369600176773`*^9}, {
+   3.948437183127143*^9, 3.948437200041534*^9}, {3.948437294322872*^9, 
+   3.9484373268540916`*^9}, {3.9484377943272133`*^9, 
+   3.9484377949403057`*^9}, {3.948438339061874*^9, 3.948438349150687*^9}, {
+   3.948445804334618*^9, 3.948445804775202*^9}, {3.948446385136941*^9, 
+   3.948446390456546*^9}, {3.9485164403811293`*^9, 3.9485164640294867`*^9}, {
+   3.948516518489643*^9, 3.948516595798197*^9}, {3.948516698153885*^9, 
+   3.948516706696776*^9}, {3.948516804118843*^9, 3.9485168110931053`*^9}, {
+   3.9485168721019506`*^9, 3.948516909147195*^9}, {3.948516950351988*^9, 
+   3.948516970926938*^9}, {3.948519446918439*^9, 3.948519535807444*^9}, {
+   3.948520165936262*^9, 3.948520173745881*^9}, {3.961498849442219*^9, 
+   3.961498850418243*^9}, {3.9615007016023397`*^9, 3.961500707628899*^9}, {
+   3.961559379959955*^9, 3.961559380100164*^9}, {3.961665194464204*^9, 
+   3.961665202360874*^9}, {3.965018922630952*^9, 3.965018954607738*^9}, {
+   3.969774420289626*^9, 3.969774420636949*^9}, 3.974459859163513*^9, {
+   3.9820638161731873`*^9, 3.982063816329752*^9}, {3.987824446148933*^9, 
+   3.987824547365036*^9}, {3.987824581791339*^9, 3.9878245989020557`*^9}, {
+   3.98782652957747*^9, 3.98782653006629*^9}, {3.987826636747184*^9, 
+   3.987826637610587*^9}, {3.994409954208852*^9, 3.994409957699561*^9}},
+ CellLabel->"In[42]:=",ExpressionUUID->"dc3a3adb-8673-4f25-906b-ca71adb46127"],
+
+Cell[BoxData[{
+ RowBox[{
+  RowBox[{
+   RowBox[{"start", "=", 
+    RowBox[{"AbsoluteTime", "[", "]"}]}], ";"}], "\[IndentingNewLine]", 
+  "\[IndentingNewLine]", 
+  RowBox[{"(*", " ", 
+   RowBox[{"--", 
+    RowBox[{"--", 
+     RowBox[{"--", 
+      RowBox[{"--", 
+       RowBox[{"--", 
+        RowBox[{"--", 
+         RowBox[{"--", 
+          RowBox[{"--", 
+           RowBox[{"--", 
+            RowBox[{"--", 
+             RowBox[{"--", 
+              RowBox[{"--", "-"}]}]}]}]}]}]}]}]}]}]}]}], " ", "*)"}], 
+  "\[IndentingNewLine]", "\[IndentingNewLine]", 
+  RowBox[{"(*", " ", 
+   RowBox[{
+    RowBox[{"use", " ", "the", " ", "code", " ", "below"}], " ", "-", " ", 
+    RowBox[{"generateKineticTimecourse", " ", "function"}], " ", "-", " ", 
+    RowBox[{
+    "if", " ", "chip", " ", "position", " ", "was", " ", "static", " ", 
+     "during", " ", "kinetic", " ", "measurement", " ", 
+     RowBox[{"(", "normal", ")"}]}]}], " ", "*)"}], 
+  "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"kineticTimeCourse", "=", 
+    RowBox[{"Parallelize", "[", 
+     RowBox[{"Table", "[", 
+      RowBox[{
+       RowBox[{"generateKineticTimecourse", "[", 
+        RowBox[{
+         RowBox[{"sortedList", "[", 
+          RowBox[{"[", "count", "]"}], "]"}], ",", 
+         RowBox[{"sortingVariable", "[", 
+          RowBox[{"[", "count", "]"}], "]"}], ",", "substrateConcentration", 
+         ",", "uniqueExperimentID", ",", "dataImage"}], "]"}], ",", 
+       RowBox[{"{", 
+        RowBox[{"count", ",", "1", ",", 
+         RowBox[{"Length", "[", "sortingVariable", "]"}]}], "}"}]}], "]"}], 
+     "]"}]}], ";"}], "\[IndentingNewLine]", "\[IndentingNewLine]", 
+  RowBox[{"(*", " ", 
+   RowBox[{"--", 
+    RowBox[{"--", 
+     RowBox[{"--", 
+      RowBox[{"--", 
+       RowBox[{"--", 
+        RowBox[{"--", 
+         RowBox[{"--", 
+          RowBox[{"--", 
+           RowBox[{"--", 
+            RowBox[{"--", 
+             RowBox[{"--", 
+              RowBox[{"--", "-"}]}]}]}]}]}]}]}]}]}]}]}], " ", "*)"}], 
+  "\[IndentingNewLine]", "\[IndentingNewLine]", 
+  RowBox[{"(*", " ", 
+   RowBox[{
+    RowBox[{
+     RowBox[{"use", " ", "the", " ", "code", " ", "below"}], " ", "-", " ", 
+     RowBox[{"generateKineticTimecourseWithMovement", " ", "function"}], " ", 
+     "-", " ", 
+     RowBox[{
+     "if", " ", "chip", " ", "was", " ", "moving", " ", "during", " ", 
+      "measurement"}], " ", "-", " ", 
+     RowBox[{"note", " ", "need", " ", "to", " ", "supply", " ", 
+      RowBox[{"a", " ", "'"}], 
+      RowBox[{"coordList", "'"}]}]}], ",", " ", 
+    RowBox[{
+    "where", " ", "the", " ", "corner", " ", "coordinates", " ", "for", " ", 
+     "each", " ", "image", " ", "are", " ", "defined"}]}], " ", "*)"}], 
+  "\[IndentingNewLine]", "\[IndentingNewLine]", 
+  RowBox[{"(*", 
+   RowBox[{
+    RowBox[{"coordList", "=", 
+     RowBox[{"{", 
+      RowBox[{
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1252"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"254", ",", "3508"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2569", ",", "1266"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3521"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1251"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"254", ",", "3506"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2569", ",", "1264"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3520"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1249"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"254", ",", "3505"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2569", ",", "1262"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3518"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1248"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"255", ",", "3503"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2570", ",", "1261"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3517"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1247"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"255", ",", "3502"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2570", ",", "1259"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3515"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1245"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"255", ",", "3500"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2570", ",", "1257"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3514"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1244"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"255", ",", "3499"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2570", ",", "1255"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3513"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1243"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"255", ",", "3497"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2570", ",", "1253"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3511"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1241"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"256", ",", "3496"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2571", ",", "1252"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3510"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1240"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"256", ",", "3494"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2571", ",", "1250"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3508"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1239"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"256", ",", "3493"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2571", ",", "1248"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3507"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1237"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"256", ",", "3491"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2571", ",", "1246"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3506"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1236"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"256", ",", "3490"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2571", ",", "1244"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3504"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1235"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3488"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2572", ",", "1243"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3503"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1233"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3487"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2572", ",", "1241"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3501"}], "}"}]}], "}"}], ",", 
+       "\[IndentingNewLine]", "\[IndentingNewLine]", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1232"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3485"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2572", ",", "1239"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3500"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1232"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3485"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2572", ",", "1239"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3500"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1231"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3484"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2572", ",", "1238"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3499"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1231"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3484"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2572", ",", "1238"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3499"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1230"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3484"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2572", ",", "1238"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3498"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1230"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3483"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2572", ",", "1237"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3498"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1230"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3483"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2571", ",", "1237"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3498"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1229"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3483"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2571", ",", "1236"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3497"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1229"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3482"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2571", ",", "1236"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3497"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1229"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3482"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2571", ",", "1236"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3496"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1228"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3482"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2571", ",", "1235"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3496"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1228"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3481"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2571", ",", "1235"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3496"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1227"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3481"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2571", ",", "1235"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3495"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1227"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3480"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2571", ",", "1234"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2548", ",", "3495"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1227"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3480"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2571", ",", "1234"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3494"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1226"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3480"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2571", ",", "1234"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3494"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1226"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3479"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2570", ",", "1233"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3494"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1225"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3479"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2570", ",", "1233"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3493"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1225"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3479"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2570", ",", "1232"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3493"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1225"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3478"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2570", ",", "1232"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3492"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1224"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3478"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2570", ",", "1232"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3492"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1224"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3478"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2570", ",", "1231"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3492"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1224"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3477"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2570", ",", "1231"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3491"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1223"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3477"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2570", ",", "1231"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3491"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1223"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3477"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2570", ",", "1230"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3490"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"263", ",", "1222"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3476"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2570", ",", "1230"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3490"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1222"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3476"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2570", ",", "1230"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3490"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1222"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3476"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2569", ",", "1229"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3489"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1221"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3475"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2569", ",", "1229"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3489"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1221"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3475"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2569", ",", "1228"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3488"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1220"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3475"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2569", ",", "1228"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3488"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1220"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3474"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2569", ",", "1228"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3487"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1220"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3474"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2569", ",", "1227"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3487"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1219"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3474"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2569", ",", "1227"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3487"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1219"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3473"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2569", ",", "1227"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3486"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1219"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3473"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2569", ",", "1226"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3486"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1218"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3473"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2569", ",", "1226"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3485"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1218"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3472"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2568", ",", "1225"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3485"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1217"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3472"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2568", ",", "1225"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2549", ",", "3485"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1217"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3472"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2568", ",", "1225"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2550", ",", "3484"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1217"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3471"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2568", ",", "1224"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2550", ",", "3484"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1216"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3471"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2568", ",", "1224"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2550", ",", "3483"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1216"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3470"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2568", ",", "1224"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2550", ",", "3483"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1215"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3470"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2568", ",", "1223"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2550", ",", "3483"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1215"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3470"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2568", ",", "1223"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2550", ",", "3482"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1215"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3469"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2568", ",", "1223"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2550", ",", "3482"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1214"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3469"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2568", ",", "1222"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2550", ",", "3481"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1214"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3469"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2567", ",", "1222"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2550", ",", "3481"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1214"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3468"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2567", ",", "1221"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2550", ",", "3481"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1213"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3468"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2567", ",", "1221"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2550", ",", "3480"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1213"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3468"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2567", ",", "1221"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2550", ",", "3480"}], "}"}]}], "}"}], ",", 
+       RowBox[{"{", 
+        RowBox[{
+         RowBox[{"{", 
+          RowBox[{"264", ",", "1212"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"257", ",", "3467"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2567", ",", "1220"}], "}"}], ",", 
+         RowBox[{"{", 
+          RowBox[{"2550", ",", "3479"}], "}"}]}], "}"}]}], "}"}]}], ";", 
+    "\[IndentingNewLine]", "\[IndentingNewLine]", 
+    RowBox[{"kineticTimeCourse", "=", 
+     RowBox[{"Parallelize", "[", 
+      RowBox[{"Table", "[", 
+       RowBox[{
+        RowBox[{"generateKineticTimecourseWithMovement", "[", 
+         RowBox[{
+          RowBox[{"sortedList", "[", 
+           RowBox[{"[", "count", "]"}], "]"}], ",", 
+          RowBox[{"sortingVariable", "[", 
+           RowBox[{"[", "count", "]"}], "]"}], ",", "150.0", ",", 
+          "\"\<test\>\"", ",", "dataImage", ",", 
+          RowBox[{"coordList", "[", 
+           RowBox[{"[", "count", "]"}], "]"}]}], "]"}], ",", 
+        RowBox[{"{", 
+         RowBox[{"count", ",", "1", ",", 
+          RowBox[{"Length", "[", "coordList", "]"}]}], "}"}]}], "]"}], 
+      "]"}]}], ";"}], "*)"}], "\[IndentingNewLine]", "\[IndentingNewLine]", 
+  RowBox[{"(*", " ", 
+   RowBox[{"--", 
+    RowBox[{"--", 
+     RowBox[{"--", 
+      RowBox[{"--", 
+       RowBox[{"--", 
+        RowBox[{"--", 
+         RowBox[{"--", 
+          RowBox[{"--", 
+           RowBox[{"--", 
+            RowBox[{"--", 
+             RowBox[{"--", 
+              RowBox[{"--", "-"}]}]}]}]}]}]}]}]}]}]}]}], " ", "*)"}], 
+  "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"Print", "[", "\"\<Processed images\>\"", "]"}], 
+  "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"kineticTimeCourse1", "=", 
+    RowBox[{"Join", "@@", "kineticTimeCourse"}]}], ";"}], 
+  "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"Print", "[", "\"\<Merged datasets\>\"", "]"}], 
+  "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{
+   RowBox[{"count", "=", 
+    RowBox[{"Length", "[", "sortingVariable", "]"}]}], ";"}], 
+  "\[IndentingNewLine]", "\[IndentingNewLine]", 
+  RowBox[{"(*", 
+   RowBox[{
+    RowBox[{"kineticTimeCourse2", "=", 
+     RowBox[{"Dataset", "[", 
+      RowBox[{"JoinAcross", "[", 
+       RowBox[{
+        RowBox[{"JoinAcross", "[", 
+         RowBox[{
+          RowBox[{"Normal", "[", "kineticTimeCourse1", "]"}], ",", 
+          RowBox[{"Normal", "[", "standardCurves", "]"}], ",", 
+          "\"\<Indices\>\"", ",", "\"\<Left\>\""}], "]"}], ",", "mapping", 
+        ",", "\"\<Indices\>\"", ",", "\"\<Left\>\""}], "]"}], "]"}]}], ";", 
+    "\[IndentingNewLine]", "\[IndentingNewLine]", 
+    RowBox[{"kineticTimeCoursePi", "=", 
+     RowBox[{"kineticTimeCourse2", "[", 
+      RowBox[{"All", ",", 
+       RowBox[{
+        RowBox[{"Append", "[", 
+         RowBox[{"#", ",", 
+          RowBox[{"\"\<PiConcentration\>\"", "->", 
+           RowBox[{"Quiet", "[", 
+            RowBox[{"If", "[", 
+             RowBox[{
+              RowBox[{"NumberQ", "[", "#PBPScale", "]"}], ",", 
+              RowBox[{"convertRFUtoPi", "[", 
+               RowBox[{
+               "#PBPKd", ",", "#PBPPtot", ",", "#PBPScale", ",", "#PBPOffset",
+                 ",", "#MedianIntensity"}], "]"}], ",", 
+              RowBox[{"Missing", "[", "]"}]}], "]"}], "]"}]}]}], "]"}], 
+        "&"}]}], "]"}]}], ";"}], "*)"}], 
+  "\[IndentingNewLine]"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"Print", "[", "\"\<Total evaluation time (s):\>\"", "]"}], 
+  ";"}], "\[IndentingNewLine]", 
+ RowBox[{
+  RowBox[{"AbsoluteTime", "[", "]"}], "-", "start"}]}], "Input",
+ CellChangeTimes->{{3.945839075068984*^9, 3.945839075975122*^9}, {
+   3.9458393540038843`*^9, 3.945839371493103*^9}, {3.94583975182373*^9, 
+   3.9458397734401817`*^9}, {3.945839827568109*^9, 3.9458398362281*^9}, {
+   3.9458420854326363`*^9, 3.945842086628066*^9}, {3.945929153305191*^9, 
+   3.9459291546166267`*^9}, {3.9472420090362883`*^9, 
+   3.9472420102465143`*^9}, {3.948436952805873*^9, 3.9484369600176773`*^9}, {
+   3.948437183127143*^9, 3.948437200041534*^9}, {3.948437294322872*^9, 
+   3.9484373268540916`*^9}, {3.9484377943272133`*^9, 
+   3.9484377949403057`*^9}, {3.948438339061874*^9, 3.948438349150687*^9}, {
+   3.948445804334618*^9, 3.948445804775202*^9}, {3.948446385136941*^9, 
+   3.948446390456546*^9}, {3.9485164403811293`*^9, 3.9485164640294867`*^9}, {
+   3.948516518489643*^9, 3.948516595798197*^9}, {3.948516698153885*^9, 
+   3.948516706696776*^9}, {3.948516804118843*^9, 3.9485168110931053`*^9}, {
+   3.9485168721019506`*^9, 3.948516909147195*^9}, {3.948516950351988*^9, 
+   3.948516970926938*^9}, {3.948519446918439*^9, 3.948519535807444*^9}, {
+   3.948520165936262*^9, 3.948520173745881*^9}, {3.961498849442219*^9, 
+   3.961498850418243*^9}, {3.9615007016023397`*^9, 3.961500707628899*^9}, {
+   3.961559379959955*^9, 3.961559380100164*^9}, {3.961665194464204*^9, 
+   3.961665202360874*^9}, {3.965018922630952*^9, 3.965018954607738*^9}, {
+   3.969774420289626*^9, 3.969774420636949*^9}, 3.974459859163513*^9, {
+   3.987826913879895*^9, 3.987826930667444*^9}, {3.9878270441522217`*^9, 
+   3.987827044377822*^9}, {3.9878318372547817`*^9, 3.9878318425560217`*^9}, {
+   3.987831934334303*^9, 3.987831942426243*^9}, {3.987832028896472*^9, 
+   3.9878320421223173`*^9}, {3.987832400309407*^9, 3.987832407820551*^9}, {
+   3.9878414279895353`*^9, 3.987841501945319*^9}, {3.9878415391904993`*^9, 
+   3.987841557285396*^9}, {3.987841610702696*^9, 3.9878416382700377`*^9}, {
+   3.9878419543061123`*^9, 3.98784199181992*^9}, {3.987842106569833*^9, 
+   3.987842125460966*^9}, {3.98784237005551*^9, 3.987842380222258*^9}, 
+   3.98784246850406*^9, {3.987842658690431*^9, 3.987842686770852*^9}, {
+   3.987842720291276*^9, 3.98784286051165*^9}, {3.9944103326092167`*^9, 
+   3.994410346741349*^9}, {3.994410387837462*^9, 3.994410403886701*^9}},
+ CellLabel->"In[50]:=",ExpressionUUID->"17618234-58f7-4306-91c3-e5fbe8807bfd"],
+
+Cell["\<\
+Step 5. Do kinetic analysis (fit initial rates, etc.) and append to the \
+dataset. Although in principle this could be included as part of the cell \
+above, it is often helpful to do the kinetic analysis on a few sample \
+chambers to assess the appropriate number of points to use in the initial \
+rate fits, etc.
+\
+\>", "Text",
+ CellChangeTimes->{{3.948445855355258*^9, 3.9484459026645613`*^9}, {
+  3.948519656439269*^9, 
+  3.9485197025975323`*^9}},ExpressionUUID->"4e930680-9fa2-4207-a61b-\
+42703fe210fd"],
+
+Cell[BoxData[
+ RowBox[{"kineticAnalysisChamber", "[", 
+  RowBox[{"kineticTimeCourse1", ",", 
+   RowBox[{"{", 
+    RowBox[{"3", ",", "4"}], "}"}], ",", "100", ",", "1", ",", "0"}], 
+  "]"}]], "Input",
+ CellChangeTimes->{{3.948445292319869*^9, 3.948445295933756*^9}, {
+   3.94844533643086*^9, 3.948445348162965*^9}, {3.948445389137102*^9, 
+   3.948445389382402*^9}, {3.9484455824360037`*^9, 3.948445582659009*^9}, {
+   3.948449699335033*^9, 3.9484497081630287`*^9}, {3.948449776609971*^9, 
+   3.94844977685431*^9}, {3.948449948585693*^9, 3.948449948755867*^9}, {
+   3.961499439989463*^9, 3.961499489069704*^9}, {3.961499524748782*^9, 
+   3.9614995344586782`*^9}, 3.961499667825149*^9, {3.961666573279462*^9, 
+   3.96166657370203*^9}, {3.9616690746733418`*^9, 3.961669075327446*^9}, {
+   3.96167008956319*^9, 3.961670102861434*^9}, {3.9616701586858788`*^9, 
+   3.96167015881851*^9}, {3.961739866606427*^9, 3.9617399284422407`*^9}, 
+   3.9617400680693817`*^9, {3.961741538499374*^9, 3.961741573858696*^9}, {
+   3.9617444439152527`*^9, 3.9617444442319193`*^9}, 3.961751244661772*^9, {
+   3.961752467602016*^9, 3.9617524890999537`*^9}, {3.9617527236170273`*^9, 
+   3.9617527308007593`*^9}, {3.961752995331121*^9, 3.9617529959002*^9}, {
+   3.9617535793587227`*^9, 3.961753591179987*^9}, {3.961753633923401*^9, 
+   3.961753656365225*^9}, {3.961753712282455*^9, 3.961753753104583*^9}, {
+   3.964878760171936*^9, 3.964878800371893*^9}, {3.965009776964287*^9, 
+   3.96500977722206*^9}, {3.965019652434924*^9, 3.9650196529802513`*^9}, {
+   3.965025404325837*^9, 3.965025417750318*^9}, {3.965026225375477*^9, 
+   3.9650262262948303`*^9}, {3.965029842541522*^9, 3.965029842697689*^9}, {
+   3.965030165454219*^9, 3.965030165560212*^9}, {3.965030210677226*^9, 
+   3.965030306808565*^9}, {3.9650371016651163`*^9, 3.965037101982933*^9}, {
+   3.965037539994685*^9, 3.9650375408852463`*^9}, {3.965037834460396*^9, 
+   3.9650378346441174`*^9}, {3.969774883498693*^9, 3.969774885220517*^9}, {
+   3.969775242885961*^9, 3.9697752918828487`*^9}, {3.9697753286928177`*^9, 
+   3.969775399752276*^9}, {3.9698021897063932`*^9, 3.969802206252536*^9}, {
+   3.969803998809558*^9, 3.969804014863654*^9}, {3.969804600064392*^9, 
+   3.969804618236065*^9}, {3.969952236355139*^9, 3.969952237554949*^9}, {
+   3.969952377324494*^9, 3.969952377507584*^9}, {3.969952680498621*^9, 
+   3.969952680940713*^9}, 3.969953454275268*^9, {3.9820643592310343`*^9, 
+   3.982064465430668*^9}, {3.982064700179549*^9, 3.982064708967968*^9}, {
+   3.982065295076907*^9, 3.982065341243576*^9}, {3.9821536320083017`*^9, 
+   3.98215363426972*^9}, {3.987833676438414*^9, 3.9878336766661987`*^9}, {
+   3.987843025454496*^9, 3.987843025911063*^9}, {3.987843084165564*^9, 
+   3.9878431068756733`*^9}, {3.987843150656302*^9, 3.987843153319255*^9}, {
+   3.9944111258744497`*^9, 3.994411130964367*^9}},
+ CellLabel->"In[61]:=",ExpressionUUID->"8bff8091-2308-494b-a296-836625cf2f03"],
+
+Cell["\<\
+Run kinetic analysis on all chambers and export dataset to CSV and WXF.\
+\>", "Text",
+ CellChangeTimes->{{3.961740610865889*^9, 
+  3.9617406299484453`*^9}},ExpressionUUID->"e5ec5b44-e602-405e-b4b7-\
+62df7d8cbef1"],
+
+Cell[BoxData[
+ RowBox[{
+  RowBox[{"(*", 
+   RowBox[{
+    RowBox[{"indices", "=", 
+     RowBox[{"DeleteDuplicates", "[", 
+      RowBox[{"Normal", "[", 
+       RowBox[{"kineticTimeCoursePi", "[", 
+        RowBox[{"All", ",", "\"\<Indices\>\""}], "]"}], "]"}], "]"}]}], ";", 
+    "\[IndentingNewLine]", "\[IndentingNewLine]", 
+    RowBox[{"kineticAnalysis", "=", 
+     RowBox[{"Table", "[", 
+      RowBox[{
+       RowBox[{"kineticAnalysisChamber", "[", 
+        RowBox[{"kineticTimeCoursePi", ",", 
+         RowBox[{"indices", "[", 
+          RowBox[{"[", "n", "]"}], "]"}], ",", "100", ",", "2", ",", "0"}], 
+        "]"}], ",", 
+       RowBox[{"{", 
+        RowBox[{"n", ",", "1", ",", 
+         RowBox[{"Length", "[", "indices", "]"}]}], "}"}]}], "]"}]}], ";", 
+    "\[IndentingNewLine]", "\[IndentingNewLine]", 
+    RowBox[{"joinedKinetics", "=", 
+     RowBox[{"Dataset", "[", 
+      RowBox[{"JoinAcross", "[", 
+       RowBox[{
+        RowBox[{"Normal", "[", "kineticTimeCoursePi", "]"}], ",", 
+        "kineticAnalysis", ",", "\"\<Indices\>\"", ",", "\"\<Left\>\""}], 
+       "]"}], "]"}]}], ";", "\[IndentingNewLine]", "\[IndentingNewLine]", 
+    RowBox[{"Length", "[", "joinedKinetics", "]"}]}], "*)"}], 
+  "\[IndentingNewLine]", "\[IndentingNewLine]", 
+  RowBox[{"(*", " ", 
+   RowBox[{
+    RowBox[{
+    "export", " ", "kinetic", " ", "data", " ", "to", " ", "CSV", " ", "and", 
+     " ", "WXF"}], " ", "-", " ", 
+    RowBox[{
+    "filenames", " ", "are", " ", "automatically", " ", "generated", " ", 
+     "using", " ", "outputPath", " ", "and", " ", "outputFilename", " ", 
+     "defined", " ", "in", " ", "the", " ", "Step", " ", "1", " ", "cell"}]}],
+    " ", "*)"}], "\[IndentingNewLine]", "\[IndentingNewLine]", 
+  RowBox[{
+   RowBox[{"safeExport", "[", 
+    RowBox[{
+     RowBox[{
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{
+         RowBox[{"StringTake", "[", 
+          RowBox[{"outputPath", ",", 
+           RowBox[{"-", "1"}]}], "]"}], "==", "\"\</\>\""}], ",", 
+        "outputPath", ",", 
+        RowBox[{"outputPath", "<>", "\"\</\>\""}]}], "]"}], "<>", 
+      "outputFilename", "<>", "\"\<.wxf\>\""}], ",", "kineticTimeCourse1"}], 
+    "]"}], "\[IndentingNewLine]", "\[IndentingNewLine]", 
+   RowBox[{"exportToCSV", "[", 
+    RowBox[{
+     RowBox[{
+      RowBox[{"If", "[", 
+       RowBox[{
+        RowBox[{
+         RowBox[{"StringTake", "[", 
+          RowBox[{"outputPath", ",", 
+           RowBox[{"-", "1"}]}], "]"}], "==", "\"\</\>\""}], ",", 
+        "outputPath", ",", 
+        RowBox[{"outputPath", "<>", "\"\</\>\""}]}], "]"}], "<>", 
+      "outputFilename", "<>", "\"\<.csv\>\""}], ",", "kineticTimeCourse1"}], 
+    "]"}]}]}]], "Input",
+ CellChangeTimes->{{3.945839075068984*^9, 3.945839075975122*^9}, {
+   3.9458393540038843`*^9, 3.945839371493103*^9}, {3.94583975182373*^9, 
+   3.9458397734401817`*^9}, {3.945839827568109*^9, 3.9458398362281*^9}, {
+   3.9458420854326363`*^9, 3.945842086628066*^9}, {3.945929153305191*^9, 
+   3.9459291546166267`*^9}, {3.9472420090362883`*^9, 
+   3.9472420102465143`*^9}, {3.948436952805873*^9, 3.9484369600176773`*^9}, {
+   3.948437183127143*^9, 3.948437200041534*^9}, {3.948437294322872*^9, 
+   3.9484373268540916`*^9}, {3.9484377943272133`*^9, 
+   3.9484377949403057`*^9}, {3.948438339061874*^9, 3.948438349150687*^9}, {
+   3.948445804334618*^9, 3.948445804775202*^9}, {3.948446385136941*^9, 
+   3.948446390456546*^9}, {3.9485164403811293`*^9, 3.9485164640294867`*^9}, {
+   3.948516518489643*^9, 3.948516595798197*^9}, {3.948516698153885*^9, 
+   3.948516706696776*^9}, {3.948516804118843*^9, 3.9485168110931053`*^9}, {
+   3.9485168721019506`*^9, 3.948516909147195*^9}, {3.948516950351988*^9, 
+   3.948516970926938*^9}, {3.948519446918439*^9, 3.948519535807444*^9}, {
+   3.9485197348424263`*^9, 3.9485198503883543`*^9}, {3.948784520186194*^9, 
+   3.948784521116315*^9}, {3.961563462956626*^9, 3.9615634632493773`*^9}, {
+   3.961667062833099*^9, 3.9616670636741667`*^9}, {3.965011357060596*^9, 
+   3.965011357203158*^9}, {3.9650117797602167`*^9, 3.96501178178791*^9}, {
+   3.965012166412863*^9, 3.96501216809704*^9}, {3.965037867058014*^9, 
+   3.965037867436005*^9}, 3.965038143131736*^9, 3.96977541379993*^9, {
+   3.9944124443364897`*^9, 3.9944124466960907`*^9}, {3.994412648600314*^9, 
+   3.9944126576366177`*^9}},
+ CellLabel->
+  "In[169]:=",ExpressionUUID->"725a4985-bda5-44e0-8d81-3f7a00d4a8f9"]
+}, Open  ]]
+}, Open  ]]
+},
+WindowSize->{1707, 890},
+WindowMargins->{{Automatic, 1600}, {7, Automatic}},
+FrontEndVersion->"13.2 for Mac OS X ARM (64-bit) (January 30, 2023)",
+StyleDefinitions->"Default.nb",
+ExpressionUUID->"6858323a-56ac-44ae-a8ca-d7ea0a6f946c"
+]
+(* End of Notebook Content *)
+
+(* Internal cache information *)
+(*CellTagsOutline
+CellTagsIndex->{}
+*)
+(*CellTagsIndex
+CellTagsIndex->{}
+*)
+(*NotebookFileOutline
+Notebook[{
+Cell[CellGroupData[{
+Cell[580, 22, 179, 3, 98, "Title",ExpressionUUID->"e690ca6e-8016-4732-9ab4-789f219750f8"],
+Cell[762, 27, 156, 3, 53, "Subtitle",ExpressionUUID->"511793b2-30da-4f40-98a2-d13466e23c22"],
+Cell[921, 32, 865, 12, 53, "Subtitle",ExpressionUUID->"22d4880f-458a-4ebb-88f6-af3e57d8b215"],
+Cell[1789, 46, 1144, 23, 173, "Text",ExpressionUUID->"9c150228-585b-4fa5-bcb0-190e0a093741"],
+Cell[2936, 71, 82855, 1914, 7257, "Input",ExpressionUUID->"711f2026-6ec7-4102-9bc5-0931768a2960"],
+Cell[CellGroupData[{
+Cell[85816, 1989, 235, 4, 67, "Section",ExpressionUUID->"053b726d-8cd0-400f-a500-09c68240c5a0"],
+Cell[86054, 1995, 2977, 69, 136, "Input",ExpressionUUID->"b7841960-c6ef-4425-9515-f75b82c1a7d2"]
+}, Open  ]],
+Cell[CellGroupData[{
+Cell[89068, 2069, 176, 3, 67, "Section",ExpressionUUID->"22105c9c-e1a5-4348-8be5-8bba66395603"],
+Cell[89247, 2074, 291, 5, 35, "Text",ExpressionUUID->"dfdbfcf5-73ed-4b8d-9bd8-630fd561aac3"],
+Cell[89541, 2081, 4488, 86, 304, "Input",ExpressionUUID->"5fc65dab-0444-46d6-a684-60d7235e4ce6"],
+Cell[94032, 2169, 441, 9, 58, "Text",ExpressionUUID->"cf4c18a7-d849-45f7-a5c6-1d6c24eb4dab"],
+Cell[94476, 2180, 263, 4, 30, "Input",ExpressionUUID->"77287645-1f78-4918-a8c7-6865e23ef71d"],
+Cell[94742, 2186, 436, 9, 81, "Text",ExpressionUUID->"5ee06391-fbdd-4d91-9b17-dc221d76e0fa"],
+Cell[95181, 2197, 7011, 153, 514, "Input",ExpressionUUID->"dc3a3adb-8673-4f25-906b-ca71adb46127"],
+Cell[102195, 2352, 32180, 867, 1060, "Input",ExpressionUUID->"17618234-58f7-4306-91c3-e5fbe8807bfd"],
+Cell[134378, 3221, 517, 11, 81, "Text",ExpressionUUID->"4e930680-9fa2-4207-a61b-42703fe210fd"],
+Cell[134898, 3234, 2915, 42, 30, "Input",ExpressionUUID->"8bff8091-2308-494b-a296-836625cf2f03"],
+Cell[137816, 3278, 223, 5, 35, "Text",ExpressionUUID->"e5ec5b44-e602-405e-b4b7-62df7d8cbef1"],
+Cell[138042, 3285, 4381, 92, 283, "Input",ExpressionUUID->"725a4985-bda5-44e0-8d81-3f7a00d4a8f9"]
+}, Open  ]]
+}, Open  ]]
+}
+]
+*)
+
