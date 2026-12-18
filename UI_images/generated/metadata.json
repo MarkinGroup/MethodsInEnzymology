@@ -1,0 +1,190 @@
+{
+  "base": "base.png",
+  "render_size": [
+    1426,
+    1600
+  ],
+  "threshold": 45,
+  "overlays": {
+    "In": {
+      "file": "overlays/In.png",
+      "source_pdf": "../In.pdf",
+      "source_render": "renders/In.pdf.png",
+      "bbox": [
+        440,
+        596,
+        539,
+        694
+      ],
+      "diff_pixels": 7066
+    },
+    "Out": {
+      "file": "overlays/Out.png",
+      "source_pdf": "../Out.pdf",
+      "source_render": "renders/Out.pdf.png",
+      "bbox": [
+        439,
+        1498,
+        538,
+        1597
+      ],
+      "diff_pixels": 7066
+    },
+    "waste": {
+      "file": "overlays/waste.png",
+      "source_pdf": "../waste.pdf",
+      "source_render": "renders/waste.pdf.png",
+      "bbox": [
+        752,
+        392,
+        851,
+        491
+      ],
+      "diff_pixels": 7066
+    },
+    "bBSA": {
+      "file": "overlays/bBSA.png",
+      "source_pdf": "../bBSA.pdf",
+      "source_render": "renders/bBSA.pdf.png",
+      "bbox": [
+        752,
+        178,
+        851,
+        276
+      ],
+      "diff_pixels": 7065
+    },
+    "NA": {
+      "file": "overlays/NA.png",
+      "source_pdf": "../NA.pdf",
+      "source_render": "renders/NA.pdf.png",
+      "bbox": [
+        560,
+        392,
+        659,
+        491
+      ],
+      "diff_pixels": 7066
+    },
+    "aGFP": {
+      "file": "overlays/aGFP.png",
+      "source_pdf": "../aGFP.pdf",
+      "source_render": "renders/aGFP.pdf.png",
+      "bbox": [
+        560,
+        178,
+        659,
+        276
+      ],
+      "diff_pixels": 7065
+    },
+    "CFE": {
+      "file": "overlays/CFE.png",
+      "source_pdf": "../CFE.pdf",
+      "source_render": "renders/CFE.pdf.png",
+      "bbox": [
+        369,
+        392,
+        468,
+        491
+      ],
+      "diff_pixels": 7067
+    },
+    "ext1": {
+      "file": "overlays/ext1.png",
+      "source_pdf": "../ext1.pdf",
+      "source_render": "renders/ext1.pdf.png",
+      "bbox": [
+        369,
+        178,
+        468,
+        276
+      ],
+      "diff_pixels": 7066
+    },
+    "prot": {
+      "file": "overlays/prot.png",
+      "source_pdf": "../prot.pdf",
+      "source_render": "renders/prot.pdf.png",
+      "bbox": [
+        177,
+        392,
+        276,
+        491
+      ],
+      "diff_pixels": 7066
+    },
+    "buffer": {
+      "file": "overlays/buffer.png",
+      "source_pdf": "../buffer.pdf",
+      "source_render": "renders/buffer.pdf.png",
+      "bbox": [
+        177,
+        178,
+        276,
+        276
+      ],
+      "diff_pixels": 7064
+    },
+    "butL": {
+      "file": "overlays/butL.png",
+      "source_pdf": "../butL.pdf",
+      "source_render": "renders/butL.pdf.png",
+      "bbox": [
+        252,
+        834,
+        1153,
+        1332
+      ],
+      "diff_pixels": 23363
+    },
+    "butR": {
+      "file": "overlays/butR.png",
+      "source_pdf": "../butR.pdf",
+      "source_render": "renders/butR.pdf.png",
+      "bbox": [
+        815,
+        746,
+        1153,
+        1332
+      ],
+      "diff_pixels": 23821
+    },
+    "sandL": {
+      "file": "overlays/sandL.png",
+      "source_pdf": "../sandL.pdf",
+      "source_render": "renders/sandL.pdf.png",
+      "bbox": [
+        208,
+        834,
+        1153,
+        1332
+      ],
+      "diff_pixels": 31705
+    },
+    "sandR": {
+      "file": "overlays/sandR.png",
+      "source_pdf": "../sandR.pdf",
+      "source_render": "renders/sandR.pdf.png",
+      "bbox": [
+        771,
+        834,
+        1153,
+        1332
+      ],
+      "diff_pixels": 31792
+    },
+    "neck": {
+      "file": "overlays/neck.png",
+      "source_pdf": "../neck.pdf",
+      "source_render": "renders/neck.pdf.png",
+      "bbox": [
+        159,
+        833,
+        1153,
+        1416
+      ],
+      "diff_pixels": 44028
+    }
+  }
+}

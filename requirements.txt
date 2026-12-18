@@ -1,0 +1,8 @@
+ipython
+ipywidgets
+ipyfilechooser
+numpy
+pandas
+pillow
+pymodbus
+psutil
